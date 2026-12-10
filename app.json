@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Esercizi Tennis",
+    "slug": "tennis-coach-app",
+    "version": "1.0.0",
+    "scheme": "eserciziotennis",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#c8663c"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "it.lorenzomilanese.eserciziotennis"
+    },
+    "android": {
+      "package": "it.lorenzomilanese.eserciziotennis",
+      "adaptiveIcon": {
+        "backgroundColor": "#c8663c",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "L'app usa la galleria per allegare un video a un esercizio."
+        }
+      ],
+      "expo-video"
+    ]
+  }
+}
