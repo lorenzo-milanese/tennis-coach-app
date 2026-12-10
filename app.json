@@ -40,6 +40,15 @@
         }
       ],
       "expo-video"
-    ]
+    ],
+    "owner": "lorenzo-milanese1",
+    "updates": {
+      "url": "https://u.expo.dev/2f71761c-8e6e-44c6-9a4f-0f4f19a9b5d1"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2f71761c-8e6e-44c6-9a4f-0f4f19a9b5d1"
+      }
+    }
   }
 }
