@@ -1,5 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Children, isValidElement, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { BlurTargetView, BlurView } from 'expo-blur';
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Animated,
   Modal,
@@ -19,7 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FONT, usePalette } from '@/lib/theme';
 
-/** Apple-style building blocks shared by every screen. */
+/** Apple-style (Liquid Glass) building blocks shared by every screen. */
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -44,6 +57,119 @@ export function T({
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color?: string }) {
   const p = usePalette();
   return <Ionicons name={name} size={size} color={color ?? p.tint} />;
+}
+
+/**
+ * Glass needs to know what lies behind it to blur it on Android: a GlassScreen
+ * wraps the content in a blur target and shows its overlay (floating bars and
+ * buttons) on top. Glass outside a GlassScreen is drawn as frosted, without blur.
+ */
+const GlassCtx = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
+
+export function GlassScreen({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
+  const target = useRef<ComponentRef<typeof View> | null>(null);
+  return (
+    <View style={{ flex: 1 }}>
+      <BlurTargetView ref={target} style={{ flex: 1 }}>
+        {children}
+      </BlurTargetView>
+      <GlassCtx.Provider value={target}>{overlay}</GlassCtx.Provider>
+    </View>
+  );
+}
+
+export function Glass({
+  radius,
+  style,
+  contentStyle,
+  children,
+}: {
+  radius: number;
+  style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  const p = usePalette();
+  const target = useContext(GlassCtx);
+  return (
+    <View style={[styles.glassShadow, { borderRadius: radius }, style]}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+        {target && (
+          <BlurView
+            blurTarget={target}
+            blurMethod="dimezisBlurViewSdk31Plus"
+            intensity={p.dark ? 45 : 55}
+            tint={p.dark ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: target ? p.glassTint : p.glassSolid }]} />
+      </View>
+      <View style={[{ flex: 1, borderRadius: radius, borderWidth: 1, borderColor: p.glassBorder }, contentStyle]}>{children}</View>
+    </View>
+  );
+}
+
+/** Round (icon) or capsule (text) glass button; prominent ones are filled with the tint. */
+export function GlassButton({
+  icon,
+  label,
+  onPress,
+  prominent,
+  disabled,
+  accessibilityLabel,
+  size = 44,
+  iconColor,
+}: {
+  iconColor?: string;
+  icon?: IconName;
+  label?: string;
+  onPress?: () => void;
+  prominent?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  size?: number;
+}) {
+  const p = usePalette();
+  const fg = prominent && !disabled ? p.onTint : disabled ? p.tertiary : p.text;
+  const inner: StyleProp<ViewStyle> = [styles.gbtn, { paddingHorizontal: label ? 16 : 0 }];
+  const content = (
+    <>
+      {icon && <Ionicons name={icon} size={label ? 20 : 22} color={!disabled && iconColor ? iconColor : fg} />}
+      {!!label && (
+        <T size={16} weight={prominent ? 'semibold' : 'medium'} color={fg} numberOfLines={1}>
+          {label}
+        </T>
+      )}
+    </>
+  );
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] }}
+    >
+      {prominent ? (
+        <View
+          style={[
+            styles.gbtnSolid,
+            styles.tintShadow,
+            { height: size, minWidth: size, paddingHorizontal: label ? 16 : 0, borderRadius: size / 2, backgroundColor: disabled ? p.fill : p.tint },
+          ]}
+        >
+          {content}
+        </View>
+      ) : (
+        <Glass radius={size / 2} style={{ height: size, minWidth: size }} contentStyle={inner}>
+          {content}
+        </Glass>
+      )}
+    </Pressable>
+  );
 }
 
 /** Top bar: text or icon buttons on the sides, optional small centred title. */
@@ -110,7 +236,26 @@ export function NavButton({
 }
 
 export function BackButton({ label = 'Indietro', onPress }: { label?: string; onPress: () => void }) {
-  return <NavButton icon="chevron-back" label={label} onPress={onPress} accessibilityLabel={`Torna a ${label}`} />;
+  return <GlassButton icon="chevron-back" onPress={onPress} accessibilityLabel={`Torna a ${label}`} />;
+}
+
+/** Top bar floating over the content of a GlassScreen. */
+export function FloatingNavBar(props: { left?: ReactNode; title?: string; right?: ReactNode }) {
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }} pointerEvents="box-none">
+      <NavBar {...props} />
+    </View>
+  );
+}
+
+/** Space at the bottom of a tab's list, so the last rows scroll above the floating tab bar. */
+export function useTabBarSpace() {
+  return useSafeAreaInsets().bottom + 104;
+}
+
+/** Space at the top of a scrolling list that sits under a FloatingNavBar. */
+export function useNavBarHeight() {
+  return useSafeAreaInsets().top + 60;
 }
 
 export function LargeTitle({ children, sub }: { children: ReactNode; sub?: string }) {
@@ -132,8 +277,8 @@ export function LargeTitle({ children, sub }: { children: ReactNode; sub?: strin
 export function GroupHeader({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   return (
-    <View style={[{ marginHorizontal: 32, marginTop: 24, marginBottom: 7 }, style]}>
-      <T size={13} color={p.secondary} style={{ textTransform: 'uppercase', letterSpacing: 0.1 }}>
+    <View style={[{ marginHorizontal: 34, marginTop: 24, marginBottom: 7 }, style]}>
+      <T size={14} weight="semibold" color={p.secondary}>
         {children}
       </T>
     </View>
@@ -143,7 +288,7 @@ export function GroupHeader({ children, style }: { children: ReactNode; style?: 
 export function GroupFooter({ children }: { children: ReactNode }) {
   const p = usePalette();
   return (
-    <View style={{ marginHorizontal: 32, marginTop: 7 }}>
+    <View style={{ marginHorizontal: 34, marginTop: 7 }}>
       <T size={13} color={p.secondary}>
         {children}
       </T>
@@ -152,11 +297,11 @@ export function GroupFooter({ children }: { children: ReactNode }) {
 }
 
 /** Inset grouped card; puts a hairline between its rows. */
-export function Group({ children, inset = 16, style }: { children: ReactNode; inset?: number; style?: StyleProp<ViewStyle> }) {
+export function Group({ children, inset = 18, style }: { children: ReactNode; inset?: number; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   const items = Children.toArray(children).filter(isValidElement);
   return (
-    <View style={[{ marginHorizontal: 16, backgroundColor: p.card, borderRadius: 12, overflow: 'hidden' }, style]}>
+    <View style={[{ marginHorizontal: 16, backgroundColor: p.card, borderRadius: 22, overflow: 'hidden' }, style]}>
       {items.map((child, i) => (
         <View key={child.key ?? i}>
           {i > 0 && <Separator inset={inset} />}
@@ -167,7 +312,7 @@ export function Group({ children, inset = 16, style }: { children: ReactNode; in
   );
 }
 
-export function Separator({ inset = 16 }: { inset?: number }) {
+export function Separator({ inset = 18 }: { inset?: number }) {
   const p = usePalette();
   return <View style={{ marginLeft: inset, height: StyleSheet.hairlineWidth, backgroundColor: p.separator }} />;
 }
@@ -351,7 +496,7 @@ export function FilledButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.filled, { backgroundColor: disabled ? p.fill : p.tint }, pressed && { opacity: 0.8 }, style]}
+      style={({ pressed }) => [styles.filled, !disabled && styles.tintShadow, { backgroundColor: disabled ? p.fill : p.tint }, pressed && { opacity: 0.85 }, style]}
     >
       {icon && <Ionicons name={icon} size={20} color={disabled ? p.tertiary : p.onTint} />}
       <T weight="semibold" color={disabled ? p.tertiary : p.onTint}>
@@ -400,7 +545,7 @@ export function ActionSheet({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay }]} onPress={onCancel} accessibilityLabel="Chiudi" />
       <View style={{ position: 'absolute', left: 8, right: 8, bottom: Math.max(insets.bottom, 8) + 4, gap: 8 }}>
-        <View style={{ backgroundColor: p.card, borderRadius: 14, overflow: 'hidden', maxHeight: 460 }}>
+        <View style={{ backgroundColor: p.card, borderRadius: 28, overflow: 'hidden', maxHeight: 460 }}>
           {(!!title || !!message) && (
             <View style={{ paddingHorizontal: 16, paddingVertical: 13, alignItems: 'center', gap: 2 }}>
               {!!title && (
@@ -444,7 +589,7 @@ export function ActionSheet({
         <Pressable
           onPress={onCancel}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.sheetBtn, { backgroundColor: pressed ? p.pressed : p.card, borderRadius: 14 }]}
+          style={({ pressed }) => [styles.sheetBtn, { backgroundColor: pressed ? p.pressed : p.card, borderRadius: 28 }]}
         >
           <T size={19} weight="semibold" color={p.tint}>
             Annulla
@@ -478,7 +623,7 @@ export function Alert({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss} statusBarTranslucent>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay, alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
-        <View style={{ width: 290, backgroundColor: p.dark ? '#2C2C2E' : '#F7F7F7', borderRadius: 14, overflow: 'hidden' }}>
+        <View style={{ width: 300, backgroundColor: p.dark ? '#2C2C2E' : '#F7F7F7', borderRadius: 28, overflow: 'hidden' }}>
           <View style={{ padding: 18, paddingBottom: 16, gap: 6, alignItems: 'center' }}>
             <T weight="semibold" style={{ textAlign: 'center' }}>
               {title}
@@ -532,11 +677,11 @@ export function AlertField(props: TextInputProps) {
           fontSize: 15,
           color: p.text,
           backgroundColor: p.dark ? '#1C1C1E' : '#FFFFFF',
-          borderRadius: 7,
+          borderRadius: 12,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: p.separator,
-          paddingHorizontal: 8,
-          paddingVertical: 7,
+          paddingHorizontal: 12,
+          paddingVertical: 9,
         },
         props.style,
       ]}
@@ -567,18 +712,22 @@ export function Toast({ message, visible, onHide }: { message: string; visible: 
 }
 
 const styles = StyleSheet.create({
-  nav: { minHeight: 44, flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 8 },
-  navSide: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 4 },
-  navTitle: { position: 'absolute', left: 90, right: 90, bottom: 0, height: 44, alignItems: 'center', justifyContent: 'center' },
+  nav: { minHeight: 56, flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 14, paddingBottom: 4 },
+  navSide: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 10 },
+  navTitle: { position: 'absolute', left: 110, right: 110, bottom: 4, height: 48, alignItems: 'center', justifyContent: 'center' },
+  gbtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  gbtnSolid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  glassShadow: { elevation: 6, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+  tintShadow: { elevation: 6, shadowColor: '#7A2A0E', shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   navBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, minHeight: 46 },
-  search: { marginHorizontal: 16, marginTop: 4, height: 38, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9 },
-  capsule: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18 },
-  segTrack: { flexDirection: 'row', borderRadius: 9, padding: 2, height: 34 },
-  seg: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 7, paddingHorizontal: 4 },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 12 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingVertical: 13, minHeight: 48 },
+  search: { marginHorizontal: 16, marginTop: 4, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 },
+  capsule: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 19 },
+  segTrack: { flexDirection: 'row', borderRadius: 18, padding: 3, height: 36 },
+  seg: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 15, paddingHorizontal: 4 },
   segOn: { elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
-  filled: { height: 50, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  filled: { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sheetBtn: { minHeight: 57, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   alertBtn: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   toast: {

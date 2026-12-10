@@ -7,7 +7,7 @@ import { useData } from '@/lib/store';
 import { DrillRow } from './DrillRow';
 import { DrillSections, filterDrills } from './DrillSections';
 import { StrokeChips } from './StrokeChips';
-import { ActionSheet, LargeTitle, NavBar, NavButton, SearchField } from './ui';
+import { ActionSheet, GlassButton, LargeTitle, NavBar, SearchField, useTabBarSpace } from './ui';
 
 export function ExercisesTab() {
   const { data, isFav } = useData();
@@ -15,15 +15,17 @@ export function ExercisesTab() {
   const [stroke, setStroke] = useState('Tutti');
   const [menu, setMenu] = useState(false);
   const list = filterDrills(data.drills, stroke, q);
+  const bottom = useTabBarSpace();
 
   return (
     <View style={{ flex: 1 }}>
       <NavBar
         right={
           <>
-            <NavButton icon="ellipsis-horizontal-circle-outline" onPress={() => setMenu(true)} accessibilityLabel="Altre opzioni" />
-            <NavButton
+            <GlassButton icon="ellipsis-horizontal" onPress={() => setMenu(true)} accessibilityLabel="Altre opzioni" />
+            <GlassButton
               icon="add"
+              prominent
               onPress={() => router.push({ pathname: '/drill/edit', params: stroke === 'Tutti' ? {} : { stroke } })}
               accessibilityLabel="Nuovo esercizio"
             />
@@ -33,6 +35,7 @@ export function ExercisesTab() {
       <DrillSections
         drills={list}
         extra={data.favorites}
+        bottomPad={bottom}
         header={
           <View>
             <LargeTitle>Esercizi</LargeTitle>

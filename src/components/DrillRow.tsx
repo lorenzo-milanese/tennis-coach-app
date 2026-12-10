@@ -61,7 +61,7 @@ function DrillRowBase({
 export const DrillRow = memo(DrillRowBase);
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12 },
-  thumb: { width: 64, height: 32, borderRadius: 6, overflow: 'hidden' },
-  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60, paddingVertical: 9, paddingRight: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
+  thumb: { width: 64, height: 34, borderRadius: 9, overflow: 'hidden' },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60, paddingVertical: 10, paddingRight: 14 },
 });

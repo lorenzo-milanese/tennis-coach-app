@@ -2,8 +2,9 @@ import { useColorScheme } from 'react-native';
 import { configureFonts, MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
 /**
- * Apple-style look: grouped lists on a light grey background, large titles,
- * thin icons, with the clay red as the tint colour.
+ * Apple "Liquid Glass" look: grouped lists with large rounded corners on a light
+ * grey background, large titles, floating glass bars and buttons, thin icons,
+ * with the clay red as the tint colour.
  */
 
 export const FONT = {
@@ -34,6 +35,9 @@ export type Palette = {
   bar: string;
   barBorder: string;
   overlay: string;
+  glassTint: string;
+  glassSolid: string;
+  glassBorder: string;
 };
 
 export const LIGHT: Palette = {
@@ -56,6 +60,9 @@ export const LIGHT: Palette = {
   bar: 'rgba(249,249,249,0.97)',
   barBorder: '#B9B9BE',
   overlay: 'rgba(0,0,0,0.35)',
+  glassTint: 'rgba(255,255,255,0.42)',
+  glassSolid: 'rgba(255,255,255,0.86)',
+  glassBorder: 'rgba(255,255,255,0.8)',
 };
 
 export const DARK: Palette = {
@@ -78,6 +85,9 @@ export const DARK: Palette = {
   bar: 'rgba(22,22,24,0.97)',
   barBorder: '#38383A',
   overlay: 'rgba(0,0,0,0.55)',
+  glassTint: 'rgba(44,44,48,0.42)',
+  glassSolid: 'rgba(44,44,48,0.9)',
+  glassBorder: 'rgba(255,255,255,0.14)',
 };
 
 export const usePalette = () => (useColorScheme() === 'dark' ? DARK : LIGHT);

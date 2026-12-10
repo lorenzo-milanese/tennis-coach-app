@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { DrillRow } from '@/components/DrillRow';
 import { DrillSections, filterDrills } from '@/components/DrillSections';
 import { StrokeChips } from '@/components/StrokeChips';
-import { NavBar, NavButton, SearchField, T } from '@/components/ui';
+import { GlassButton, NavBar, SearchField, T } from '@/components/ui';
 import { playersLabel } from '@/lib/constants';
 import { useData, useToast } from '@/lib/store';
 import { usePalette } from '@/lib/theme';
@@ -40,9 +40,9 @@ export default function PickDrills() {
   return (
     <View style={{ flex: 1 }}>
       <NavBar
-        left={<NavButton label="Annulla" onPress={() => router.back()} />}
+        left={<GlassButton icon="close" onPress={() => router.back()} accessibilityLabel="Annulla" />}
         title="Aggiungi esercizi"
-        right={<NavButton label={picked.length ? `Aggiungi (${picked.length})` : 'Aggiungi'} bold disabled={!picked.length} onPress={confirm} />}
+        right={<GlassButton label={picked.length ? `Aggiungi (${picked.length})` : 'Aggiungi'} prominent disabled={!picked.length} onPress={confirm} />}
       />
       <DrillSections
         drills={list}

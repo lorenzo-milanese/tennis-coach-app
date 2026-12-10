@@ -3,11 +3,23 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AddToSessionDialog } from '@/components/AddToSessionDialog';
 import { Court } from '@/components/Court';
-import { BackButton, BottomBar, FilledButton, Group, GroupHeader, NavBar, NavButton, Row, T } from '@/components/ui';
+import {
+  BackButton,
+  FilledButton,
+  FloatingNavBar,
+  GlassButton,
+  GlassScreen,
+  Group,
+  GroupHeader,
+  NavBar,
+  Row,
+  T,
+} from '@/components/ui';
 import { playersLabel } from '@/lib/constants';
 import { useData } from '@/lib/store';
 import { COURT, usePalette } from '@/lib/theme';
@@ -49,6 +61,7 @@ export default function DrillDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { drill, isFav, toggleFav } = useData();
   const p = usePalette();
+  const insets = useSafeAreaInsets();
   const [ask, setAsk] = useState(false);
   const d = drill(id);
 
@@ -68,26 +81,42 @@ export default function DrillDetail() {
     d.harder && ['Più difficile', d.harder],
   ].filter(Boolean) as [string, string][];
 
-  return (
-    <View style={{ flex: 1 }}>
-      <NavBar
-        left={<BackButton onPress={() => router.back()} />}
-        right={
-          <>
-            <NavButton
-              icon={fav ? 'star' : 'star-outline'}
-              onPress={() => {
-                toggleFav(d.id);
-                Haptics.selectionAsync().catch(() => {});
-              }}
-              accessibilityLabel={fav ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}
-            />
-            <NavButton label="Modifica" onPress={() => router.push({ pathname: '/drill/edit', params: { id: d.id } })} />
-          </>
-        }
-      />
+  const heroH = insets.top + 250;
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+  return (
+    <GlassScreen
+      overlay={
+        <>
+          <FloatingNavBar
+            left={<BackButton onPress={() => router.back()} />}
+            right={
+              <>
+                <GlassButton
+                  icon={fav ? 'star' : 'star-outline'}
+                  iconColor={fav ? p.tint : undefined}
+                  onPress={() => {
+                    toggleFav(d.id);
+                    Haptics.selectionAsync().catch(() => {});
+                  }}
+                  accessibilityLabel={fav ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}
+                />
+                <GlassButton label="Modifica" onPress={() => router.push({ pathname: '/drill/edit', params: { id: d.id } })} />
+              </>
+            }
+          />
+          <View style={[styles.cta, { bottom: Math.max(insets.bottom, 10) + 8 }]} pointerEvents="box-none">
+            <FilledButton label="Aggiungi a una sessione" icon="add-circle-outline" onPress={() => setAsk(true)} />
+          </View>
+        </>
+      }
+    >
+      <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}>
+        <View style={{ height: heroH, backgroundColor: p.dark ? COURT.dark.outer : COURT.light.outer }}>
+          <View style={{ flex: 1, marginTop: insets.top + 34, marginBottom: 36 }}>
+            <Court scheme={d.scheme} variant="big" />
+          </View>
+        </View>
+        <View style={[styles.sheet, { backgroundColor: p.bg }]}>
         <View style={styles.head}>
           <T size={28} weight="bold" style={{ lineHeight: 34 }}>
             {d.name}
@@ -97,9 +126,6 @@ export default function DrillDetail() {
           </T>
         </View>
 
-        <View style={styles.court}>
-          <Court scheme={d.scheme} variant="big" />
-        </View>
         <Legend />
 
         <Group style={{ marginTop: 12 }}>
@@ -153,21 +179,19 @@ export default function DrillDetail() {
             )}
           </>
         )}
+        </View>
       </ScrollView>
 
-      <BottomBar>
-        <FilledButton label="Aggiungi a una sessione" icon="add-circle-outline" onPress={() => setAsk(true)} />
-      </BottomBar>
-
       <AddToSessionDialog drillId={d.id} visible={ask} onDismiss={() => setAsk(false)} />
-    </View>
+    </GlassScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14, gap: 4 },
-  court: { marginHorizontal: 16, aspectRatio: 2, borderRadius: 14, overflow: 'hidden' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, rowGap: 6, marginHorizontal: 20, marginTop: 10 },
+  sheet: { marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 20 },
+  head: { paddingHorizontal: 18, paddingBottom: 6, gap: 4 },
+  cta: { position: 'absolute', left: 16, right: 16 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, rowGap: 6, marginHorizontal: 20, marginTop: 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: '#000' },
+  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 22, backgroundColor: '#000' },
 });

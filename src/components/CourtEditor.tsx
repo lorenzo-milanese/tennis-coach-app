@@ -7,7 +7,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { COURT, usePalette } from '@/lib/theme';
 import type { Point, Scheme } from '@/lib/types';
 import { Court } from './Court';
-import { NavBar, NavButton, T } from './ui';
+import { GlassButton, NavBar, NavButton, T } from './ui';
 
 type Tool = 'p' | 'c' | 'k' | 'b' | 'm' | 'z';
 
@@ -143,9 +143,9 @@ function EditorBody({ initial, onDone, onCancel }: { initial: Scheme; onDone: (s
   return (
     <View style={{ flex: 1, backgroundColor: p.bg, paddingBottom: insets.bottom }}>
       <NavBar
-        left={<NavButton label="Annulla" onPress={onCancel} />}
+        left={<GlassButton icon="close" onPress={onCancel} accessibilityLabel="Annulla" />}
         title="Schema"
-        right={<NavButton label="Fine" bold onPress={() => onDone(scheme)} />}
+        right={<GlassButton icon="checkmark" prominent onPress={() => onDone(scheme)} accessibilityLabel="Fine" />}
       />
 
       <View style={styles.box} onLayout={onBox}>
@@ -154,7 +154,7 @@ function EditorBody({ initial, onDone, onCancel }: { initial: Scheme; onDone: (s
             style={{
               width: size.w,
               height: size.h,
-              borderRadius: 14,
+              borderRadius: 24,
               overflow: 'hidden',
               marginTop: Math.max(0, (box.h - size.h) / 2),
             }}
@@ -225,8 +225,8 @@ function EditorBody({ initial, onDone, onCancel }: { initial: Scheme; onDone: (s
 const styles = StyleSheet.create({
   box: { flex: 1, alignItems: 'center', marginHorizontal: 16, marginTop: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
-  tools: { flexDirection: 'row', margin: 16, marginTop: 4, borderRadius: 12, padding: 3, gap: 2 },
-  tool: { flex: 1, borderRadius: 9, paddingVertical: 7, alignItems: 'center', gap: 3 },
+  tools: { flexDirection: 'row', margin: 16, marginTop: 4, borderRadius: 26, padding: 4, gap: 2 },
+  tool: { flex: 1, borderRadius: 22, paddingVertical: 7, alignItems: 'center', gap: 3 },
   toolOn: { elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
 });
 

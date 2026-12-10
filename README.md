@@ -24,8 +24,9 @@ All data is stored on the phone, so the app works offline on court. Storage goes
 
 - Expo SDK 58, React Native, TypeScript
 - `expo-router` for navigation
-- Apple-style UI (large titles, inset grouped lists, action sheets) built in `src/components/ui.tsx`,
-  with a clay-red tint, light and dark; Inter font and Ionicons
+- Apple "Liquid Glass" style UI (large titles, rounded grouped lists, floating glass tab bar and buttons,
+  action sheets) built in `src/components/ui.tsx`, with a clay-red tint, light and dark; Inter font and Ionicons
+- `expo-blur` for the frosted glass (on Android the content behind is wrapped in a `BlurTargetView`)
 - `react-native-paper` only as the theme provider
 - `react-native-svg` for the court
 - `@react-native-async-storage/async-storage` for local storage

@@ -48,10 +48,10 @@ export function DrillSections({
           style={{
             marginHorizontal: 16,
             overflow: 'hidden',
-            borderTopLeftRadius: index === 0 ? 12 : 0,
-            borderTopRightRadius: index === 0 ? 12 : 0,
-            borderBottomLeftRadius: index === section.data.length - 1 ? 12 : 0,
-            borderBottomRightRadius: index === section.data.length - 1 ? 12 : 0,
+            borderTopLeftRadius: index === 0 ? 22 : 0,
+            borderTopRightRadius: index === 0 ? 22 : 0,
+            borderBottomLeftRadius: index === section.data.length - 1 ? 22 : 0,
+            borderBottomRightRadius: index === section.data.length - 1 ? 22 : 0,
           }}
         >
           {renderItem(item, index === 0)}

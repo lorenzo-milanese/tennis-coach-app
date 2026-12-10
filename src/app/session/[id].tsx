@@ -4,10 +4,24 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DrillRow } from '@/components/DrillRow';
 import { SessionDialog } from '@/components/SessionDialog';
-import { ActionSheet, Alert, BackButton, BottomBar, FilledButton, LargeTitle, NavBar, NavButton, T } from '@/components/ui';
+import {
+  ActionSheet,
+  Alert,
+  BackButton,
+  FilledButton,
+  FloatingNavBar,
+  GlassButton,
+  GlassScreen,
+  LargeTitle,
+  NavBar,
+  NavButton,
+  T,
+  useNavBarHeight,
+} from '@/components/ui';
 import { useData, useToast } from '@/lib/store';
 import { usePalette } from '@/lib/theme';
 
@@ -20,6 +34,8 @@ export default function SessionScreen() {
   const [menu, setMenu] = useState(false);
   const [rename, setRename] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const insets = useSafeAreaInsets();
+  const top = useNavBarHeight();
   const s = session(id);
 
   if (!s)
@@ -43,18 +59,33 @@ export default function SessionScreen() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <NavBar
-        left={<BackButton label="Sessioni" onPress={() => router.back()} />}
-        right={
-          <>
-            {n > 0 && <NavButton label={edit ? 'Fine' : 'Modifica'} bold={edit} onPress={() => setEdit((e) => !e)} />}
-            {!edit && <NavButton icon="ellipsis-horizontal-circle-outline" onPress={() => setMenu(true)} accessibilityLabel="Altre opzioni" />}
-          </>
-        }
-      />
-
+    <GlassScreen
+      overlay={
+        <>
+          <FloatingNavBar
+            left={<BackButton label="Sessioni" onPress={() => router.back()} />}
+            right={
+              <>
+                {n > 0 && <GlassButton label={edit ? 'Fine' : 'Modifica'} prominent={edit} onPress={() => setEdit((e) => !e)} />}
+                {!edit && <GlassButton icon="ellipsis-horizontal" onPress={() => setMenu(true)} accessibilityLabel="Altre opzioni" />}
+              </>
+            }
+          />
+          {!edit && n > 0 && (
+            <View style={[styles.bottom, { bottom: Math.max(insets.bottom, 10) + 8 }]} pointerEvents="box-none">
+              <View style={{ flex: 1 }}>
+                <GlassButton icon="copy-outline" label="Copia elenco" size={54} onPress={copy} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <GlassButton icon="add" label="Aggiungi" prominent size={54} onPress={pick} />
+              </View>
+            </View>
+          )}
+        </>
+      }
+    >
       <FlatList
+        style={{ backgroundColor: p.bg }}
         data={rows}
         keyExtractor={(r) => `${r.index}-${r.did}`}
         ListHeaderComponent={
@@ -72,10 +103,10 @@ export default function SessionScreen() {
             style={{
               marginHorizontal: 16,
               overflow: 'hidden',
-              borderTopLeftRadius: pos === 0 ? 12 : 0,
-              borderTopRightRadius: pos === 0 ? 12 : 0,
-              borderBottomLeftRadius: pos === n - 1 ? 12 : 0,
-              borderBottomRightRadius: pos === n - 1 ? 12 : 0,
+              borderTopLeftRadius: pos === 0 ? 22 : 0,
+              borderTopRightRadius: pos === 0 ? 22 : 0,
+              borderBottomLeftRadius: pos === n - 1 ? 22 : 0,
+              borderBottomRightRadius: pos === n - 1 ? 22 : 0,
             }}
           >
             <DrillRow
@@ -97,9 +128,11 @@ export default function SessionScreen() {
                     <Ionicons name="remove-circle" size={24} color={p.destructive} />
                   </Pressable>
                 ) : (
-                  <T weight="semibold" color={p.tint} style={styles.num}>
-                    {pos + 1}
-                  </T>
+                  <View style={[styles.num, { backgroundColor: p.tintSoft }]}>
+                    <T size={14} weight="bold" color={p.tint} style={{ lineHeight: 18 }}>
+                      {pos + 1}
+                    </T>
+                  </View>
                 )
               }
               right={
@@ -121,15 +154,8 @@ export default function SessionScreen() {
             <FilledButton label="Aggiungi il primo esercizio" icon="add" onPress={pick} style={{ paddingHorizontal: 20 }} />
           </View>
         }
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 110 }}
       />
-
-      {!edit && n > 0 && (
-        <BottomBar style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 2 }}>
-          <NavButton icon="copy-outline" label="Copia elenco" onPress={copy} />
-          <NavButton icon="add-circle-outline" label="Aggiungi esercizi" bold onPress={pick} />
-        </BottomBar>
-      )}
 
       <ActionSheet
         visible={menu}
@@ -188,10 +214,11 @@ export default function SessionScreen() {
           },
         ]}
       />
-    </View>
+    </GlassScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  num: { width: 22, textAlign: 'center' },
+  num: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },
 });

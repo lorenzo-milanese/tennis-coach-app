@@ -6,17 +6,18 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useData } from '@/lib/store';
 import { usePalette } from '@/lib/theme';
 import { SessionDialog } from './SessionDialog';
-import { LargeTitle, NavBar, NavButton, T } from './ui';
+import { GlassButton, LargeTitle, NavBar, T, useTabBarSpace } from './ui';
 
 export function SessionsTab() {
   const { data, createSession } = useData();
   const p = usePalette();
   const [creating, setCreating] = useState(false);
   const last = data.sessions.length - 1;
+  const bottom = useTabBarSpace();
 
   return (
     <View style={{ flex: 1 }}>
-      <NavBar right={<NavButton icon="add" onPress={() => setCreating(true)} accessibilityLabel="Nuova sessione" />} />
+      <NavBar right={<GlassButton icon="add" prominent onPress={() => setCreating(true)} accessibilityLabel="Nuova sessione" />} />
       <FlatList
         data={data.sessions}
         keyExtractor={(s) => s.id}
@@ -32,10 +33,10 @@ export function SessionsTab() {
               style={{
                 marginHorizontal: 16,
                 overflow: 'hidden',
-                borderTopLeftRadius: index === 0 ? 12 : 0,
-                borderTopRightRadius: index === 0 ? 12 : 0,
-                borderBottomLeftRadius: index === last ? 12 : 0,
-                borderBottomRightRadius: index === last ? 12 : 0,
+                borderTopLeftRadius: index === 0 ? 22 : 0,
+                borderTopRightRadius: index === 0 ? 22 : 0,
+                borderBottomLeftRadius: index === last ? 22 : 0,
+                borderBottomRightRadius: index === last ? 22 : 0,
               }}
             >
               <Pressable
@@ -68,7 +69,7 @@ export function SessionsTab() {
             Nessuna sessione. Creane una con il + in alto.
           </T>
         }
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: bottom }}
       />
       <SessionDialog
         visible={creating}
@@ -87,6 +88,6 @@ export function SessionsTab() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
-  badge: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingVertical: 10, paddingRight: 12 },
 });

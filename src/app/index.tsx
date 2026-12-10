@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisesTab } from '@/components/ExercisesTab';
 import { FavoritesTab } from '@/components/FavoritesTab';
 import { SessionsTab } from '@/components/SessionsTab';
-import { Icon, T, type IconName } from '@/components/ui';
+import { Glass, GlassScreen, Icon, T, type IconName } from '@/components/ui';
 import { usePalette } from '@/lib/theme';
 
 const TABS: { key: string; title: string; icon: IconName; iconOn: IconName }[] = [
@@ -22,41 +22,46 @@ export default function Home() {
   const Scene = [ExercisesTab, SessionsTab, FavoritesTab][index];
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <View style={{ flex: 1 }}>
+    <GlassScreen
+      overlay={
+        <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 10) + 8 }]} pointerEvents="box-none">
+          <Glass radius={32} style={{ height: 64 }} contentStyle={styles.bar}>
+            <View style={{ flex: 1, flexDirection: 'row' }} accessibilityRole="tablist">
+              {TABS.map((t, i) => {
+                const on = i === index;
+                const color = on ? p.tint : p.text;
+                return (
+                  <Pressable
+                    key={t.key}
+                    onPress={() => {
+                      if (i !== index) Haptics.selectionAsync().catch(() => {});
+                      setIndex(i);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    style={[styles.tab, on && { backgroundColor: p.dark ? 'rgba(255,138,92,0.16)' : 'rgba(180,68,28,0.11)' }]}
+                  >
+                    <Icon name={on ? t.iconOn : t.icon} size={24} color={color} />
+                    <T size={10} weight={on ? 'semibold' : 'medium'} color={color} style={{ lineHeight: 13 }}>
+                      {t.title}
+                    </T>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Glass>
+        </View>
+      }
+    >
+      <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Scene />
       </View>
-      <View
-        style={[styles.bar, { backgroundColor: p.bar, borderTopColor: p.barBorder, paddingBottom: Math.max(insets.bottom, 8) }]}
-        accessibilityRole="tablist"
-      >
-        {TABS.map((t, i) => {
-          const on = i === index;
-          const color = on ? p.tint : p.secondary;
-          return (
-            <Pressable
-              key={t.key}
-              onPress={() => {
-                if (i !== index) Haptics.selectionAsync().catch(() => {});
-                setIndex(i);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={styles.tab}
-            >
-              <Icon name={on ? t.iconOn : t.icon} size={25} color={color} />
-              <T size={10} weight="medium" color={color} style={{ lineHeight: 13 }}>
-                {t.title}
-              </T>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+    </GlassScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
-  tab: { flex: 1, alignItems: 'center', gap: 2, minHeight: 48, justifyContent: 'center' },
+  wrap: { position: 'absolute', left: 20, right: 20 },
+  bar: { padding: 4 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 28 },
 });

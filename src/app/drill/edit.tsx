@@ -11,6 +11,7 @@ import {
   Alert,
   AlertField,
   Field,
+  GlassButton,
   Group,
   GroupFooter,
   GroupHeader,
@@ -125,9 +126,9 @@ export default function EditDrill() {
   return (
     <View style={{ flex: 1 }}>
       <NavBar
-        left={<NavButton label="Annulla" onPress={() => router.back()} />}
+        left={<GlassButton icon="close" onPress={() => router.back()} accessibilityLabel="Annulla" />}
         title={editing ? 'Modifica' : 'Nuovo esercizio'}
-        right={<NavButton label={editing ? 'Salva' : 'Aggiungi'} bold onPress={save} disabled={busy} />}
+        right={<GlassButton icon="checkmark" prominent onPress={save} disabled={busy} accessibilityLabel={editing ? 'Salva' : 'Aggiungi'} />}
       />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
