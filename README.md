@@ -2,7 +2,7 @@
 
 App Android (e iPhone tramite Expo Go) per l'archivio esercizi del maestro: esercizi con schema disegnato sul campo in terra rossa, sessioni come elenchi ordinati di esercizi, preferiti, import dei dati dalla web app.
 
-Fatta con Expo (React Native) e solo servizi gratuiti: piano Free di Expo e GitHub Actions.
+Fatta con Expo (React Native) e solo servizi gratuiti: piano Free di Expo.
 
 ## Cosa c'è
 
@@ -62,14 +62,17 @@ npx expo start
    git push
    ```
 
-## 4. Aggiornamento automatico a ogni commit
+## 4. Mandare un aggiornamento all'app
 
-1. Su [expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens) crea un token (nome: `github`) e copialo.
-2. Su GitHub, nel repository: **Settings → Secrets and variables → Actions → New repository secret**. Nome `EXPO_TOKEN`, valore il token copiato.
+Dopo aver fatto le modifiche e averle salvate su main, dal Terminale nella cartella del progetto:
 
-Da qui in poi, ogni commit su `main` pubblica l'aggiornamento (workflow *Aggiorna l'app* nella scheda **Actions**). L'app del maestro lo scarica da sola quando viene aperta e lo mostra dall'apertura successiva; in **⋮ → Importa ed esporta dati → Controlla ora** si applica subito.
+```sh
+npm run update:preview
+```
 
-Gli aggiornamenti automatici valgono per le modifiche all'app (schermate, testi, logica). Se si aggiunge una libreria con codice nativo o si cambia la `version` in `app.json`, serve una nuova build (punto 5) da reinstallare.
+L'app del maestro scarica l'aggiornamento da sola quando viene aperta e lo mostra dall'apertura successiva; in **⋮ → Importa ed esporta dati → Controlla ora** si applica subito.
+
+Gli aggiornamenti valgono per le modifiche all'app (schermate, testi, logica). Se si aggiunge una libreria con codice nativo o si cambia la `version` in `app.json`, serve una nuova build (punto 5) da reinstallare.
 
 ## 5. Creare l'APK per il maestro
 
@@ -102,5 +105,5 @@ La web app aggiornata con il pulsante di esportazione va ripubblicata una volta 
 ```sh
 npx expo start        # avvia l'app in sviluppo
 npm run typecheck     # controllo dei tipi
-npm run update:preview # pubblica a mano un aggiornamento
+npm run update:preview # pubblica un aggiornamento sull'app del maestro
 ```
