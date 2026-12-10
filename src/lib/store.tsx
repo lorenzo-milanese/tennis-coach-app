@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
+import { autoBackup, latestBackup } from './backups';
 import { newId } from './constants';
 import { sampleData } from './importExport';
 import { loadData, saveData } from './storage';
@@ -25,25 +27,100 @@ type Store = {
 
 const Ctx = createContext<Store | null>(null);
 
+/* Snackbar globale (messaggi brevi in basso, come i toast della web app) */
+type Toast = (msg: string) => void;
+export const ToastCtx = createContext<Toast>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+/** Writes the latest state shortly after a change, one save at a time, never two at once. */
+function createSaver(save: (d: AppData) => Promise<void>, onError: () => void) {
+  let pending: AppData | null = null;
+  let running: Promise<void> | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let failing = false;
+
+  async function flush() {
+    clearTimeout(timer);
+    while (running) await running;
+    if (!pending) return;
+    const d = pending;
+    pending = null;
+    running = save(d)
+      .then(
+        () => {
+          failing = false;
+        },
+        () => {
+          if (!pending) pending = d; // retried with the next change or the next flush
+          if (!failing) onError();
+          failing = true;
+        },
+      )
+      .finally(() => {
+        running = null;
+      });
+    await running;
+  }
+
+  return {
+    schedule(d: AppData) {
+      pending = d;
+      clearTimeout(timer);
+      timer = setTimeout(flush, 300);
+    },
+    flush,
+  };
+}
+
+const longDate = (d: Date) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+
 export function DataProvider({ children }: { children: ReactNode }) {
+  const toast = useToast();
   const [data, setData] = useState<AppData>({ drills: [], sessions: [], favorites: [] });
   const [ready, setReady] = useState(false);
-  const loaded = useRef(false);
+  /** False only if the saved data could not be read: then nothing is written until a backup is restored. */
+  const canSave = useRef(false);
+  /** The data just read from the database, which does not need to be written back. */
+  const unchanged = useRef<AppData | null>(null);
+  const saver = useRef<ReturnType<typeof createSaver> | null>(null);
+  saver.current ??= createSaver(saveData, () => toast('Salvataggio non riuscito: riprovo alla prossima modifica'));
 
   useEffect(() => {
-    loadData()
-      .then((saved) => setData(saved ?? sampleData()))
-      .catch(() => setData(sampleData()))
-      .finally(() => {
-        loaded.current = true;
-        setReady(true);
-      });
+    (async () => {
+      let saved: AppData | null = null;
+      let fromDb = false;
+      try {
+        saved = await loadData();
+        fromDb = !!saved;
+        canSave.current = true;
+      } catch {
+        const copy = await latestBackup();
+        if (copy) {
+          saved = copy.data;
+          canSave.current = true;
+          toast(`Dati recuperati dalla copia del ${longDate(copy.date)}`);
+        } else toast('Non riesco a leggere i dati salvati. Ripristina un backup da Importa ed esporta dati.');
+      }
+      const initial = saved ?? sampleData();
+      if (fromDb) unchanged.current = initial;
+      if (canSave.current) void autoBackup(initial, 'daily');
+      setData(initial);
+      setReady(true);
+    })();
+  }, [toast]);
+
+  useEffect(() => {
+    if (!ready || !canSave.current || data === unchanged.current) return;
+    saver.current?.schedule(data);
+  }, [data, ready]);
+
+  // write any change still waiting as soon as the app goes to the background
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void saver.current?.flush();
+    });
+    return () => sub.remove();
   }, []);
-
-  useEffect(() => {
-    if (!loaded.current) return;
-    saveData(data).catch(() => {});
-  }, [data]);
 
   const mapSession = useCallback((id: string, fn: (s: Session) => Session) => {
     setData((d) => ({ ...d, sessions: d.sessions.map((s) => (s.id === id ? fn(s) : s)) }));
@@ -93,7 +170,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
           [items[index], items[j]] = [items[j], items[index]];
           return { ...s, items };
         }),
-      replaceAll: (d) => setData(d),
+      replaceAll: (d) => {
+        // keep a copy of what is being replaced, so an import or restore can be undone
+        void autoBackup(data, 'before-import');
+        canSave.current = true;
+        setData(d);
+      },
     }),
     [data, ready, mapSession],
   );
@@ -107,7 +189,3 @@ export function useData() {
   return s;
 }
 
-/* Snackbar globale (messaggi brevi in basso, come i toast della web app) */
-type Toast = (msg: string) => void;
-export const ToastCtx = createContext<Toast>(() => {});
-export const useToast = () => useContext(ToastCtx);

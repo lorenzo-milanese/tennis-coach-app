@@ -74,6 +74,14 @@ Nella web app (sul telefono dove il maestro l'ha usata finora):
 
 La web app aggiornata con il pulsante di esportazione va ripubblicata una volta su Netlify.
 
+## 8. Dove sono i dati e come non perderli
+
+I dati stanno in un piccolo database sul telefono e si salvano da soli a ogni modifica: non c'è un pulsante Salva. Chi aveva già dati nella versione precedente li ritrova uguali, spostati in automatico alla prima apertura.
+
+In **⋮ → Importa ed esporta dati → Copie automatiche** ci sono le copie che l'app fa da sola: una al giorno (alla prima apertura) e una prima di ogni importazione o ripristino; tiene le ultime 14. Toccandone una si torna a quei dati, e anche quel ripristino si può annullare con la copia fatta subito prima.
+
+Le copie automatiche restano sul telefono: se il telefono si perde o si disinstalla l'app, spariscono. Per questo ogni tanto conviene **Condividi…** nella sezione Backup e mandarsi il file (WhatsApp, Drive, mail).
+
 ## Comandi utili
 
 ```sh

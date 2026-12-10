@@ -15,10 +15,17 @@ The app UI is in Italian; the code and docs are in English.
 - **Add to a session** straight from a drill's detail screen
 - **Favorites**
 - **Import from the old web app** and JSON **backups** (⋮ → Importa ed esporta dati)
+- **Automatic copies** on the phone: one a day and one before every import or restore (last 14 kept),
+  restorable from the data screen
 - **Over-the-air updates** with EAS Update, published from GitHub Actions on every push and applied on the next launch
 
-All data is stored on the phone, so the app works offline on court. Storage goes through
-[`src/lib/storage.ts`](src/lib/storage.ts) only, so an online database can replace it later.
+All data is stored on the phone, so the app works offline on court, in a SQLite database
+(`tennis-coach.db`, tables `drills`, `sessions`, `session_items`, `favorites`, `meta`; schema versioned
+with `PRAGMA user_version`). Each save writes the whole state in one transaction, shortly after a change
+and right away when the app goes to the background. Data saved by versions up to 1.2.0 in AsyncStorage
+is moved over automatically on first launch. Storage goes through [`src/lib/storage.ts`](src/lib/storage.ts)
+only (`loadData` / `saveData`), so an online database can replace it later; the web preview uses
+`storage.web.ts` (AsyncStorage). Automatic copies live in [`src/lib/backups.ts`](src/lib/backups.ts).
 
 ## Tech stack
 
@@ -29,11 +36,11 @@ All data is stored on the phone, so the app works offline on court. Storage goes
 - `expo-blur` for the frosted glass (on Android the content behind is wrapped in a `BlurTargetView`)
 - `react-native-paper` only as the theme provider
 - `react-native-svg` for the court
-- `@react-native-async-storage/async-storage` for local storage
+- `expo-sqlite` for local storage (AsyncStorage only for the web preview and the one-time migration)
 - `expo-updates` for over-the-air updates
 - Native modules installed ahead of time so future features ship as updates, without a new APK:
   `expo-calendar`, `expo-notifications`, `expo-print`, `expo-media-library`, `expo-image`,
-  `expo-sqlite`, `expo-secure-store`, `expo-web-browser`, `expo-crypto`, `expo-device`,
+  `expo-secure-store`, `expo-web-browser`, `expo-crypto`, `expo-device`,
   `react-native-gesture-handler`, `react-native-reanimated`, `react-native-webview`.
   Their permissions are declared in `app.json` and only asked when a feature needs them.
   Adding any other native module needs a new APK: bump `version` in `app.json` first.

@@ -122,10 +122,17 @@ function cleanDrill(x: unknown): Drill | null {
 
 function cleanSessions(list: unknown, drillIds: Set<string>): Session[] {
   if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const uniqueId = (v: unknown) => {
+    let id = str(v);
+    if (!id || seen.has(id)) id = newId('s');
+    seen.add(id);
+    return id;
+  };
   return list
     .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object')
     .map((s) => ({
-      id: str(s.id) || newId('s'),
+      id: uniqueId(s.id),
       name: str(s.name) || 'Sessione',
       note: str(s.note),
       items: (Array.isArray(s.items) ? s.items : [])
@@ -146,6 +153,13 @@ function finish(drills: Drill[], sessions: unknown, favorites: unknown): AppData
     sessions: cleanSessions(sessions, ids),
     favorites: Array.isArray(favorites) ? favorites.map(str).filter((id) => ids.has(id)) : [],
   };
+}
+
+/** Checks data in this app's own shape (a backup or the saved data), dropping anything malformed. */
+export function cleanAppData(o: unknown): AppData {
+  const d = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
+  const drills = (Array.isArray(d.drills) ? d.drills : []).map(cleanDrill).filter((x): x is Drill => !!x);
+  return finish(drills, d.sessions, d.favorites);
 }
 
 /** Converts the web app's raw save (localStorage "tennis-drills-v1"). */
@@ -175,11 +189,7 @@ export function parseImport(text: string): AppData {
   if (!o || typeof o !== 'object') throw new Error('File di dati non riconosciuto.');
   const r = o as Record<string, unknown>;
 
-  if (r.format === BACKUP_FORMAT && r.data && typeof r.data === 'object') {
-    const d = r.data as Record<string, unknown>;
-    const drills = (Array.isArray(d.drills) ? d.drills : []).map(cleanDrill).filter((x): x is Drill => !!x);
-    return finish(drills, d.sessions, d.favorites);
-  }
+  if (r.format === BACKUP_FORMAT && r.data && typeof r.data === 'object') return cleanAppData(r.data);
   if (r.format === PWA_FORMAT && Array.isArray(r.drills)) {
     const drills = (r.drills as PwaDrill[]).filter((d) => d && d.id && d.n).map(fromPwaDrill);
     return finish(drills, r.sessions as PwaSession[], r.favorites);

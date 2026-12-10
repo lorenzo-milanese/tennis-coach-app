@@ -4,11 +4,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as Updates from 'expo-updates';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Alert, BackButton, Group, GroupFooter, GroupHeader, LargeTitle, NavBar, Row } from '@/components/ui';
 
+import { listBackups, type BackupInfo } from '@/lib/backups';
 import { readText, writeTemp } from '@/lib/files';
 import { makeBackup, parseImport } from '@/lib/importExport';
 import { useData, useToast } from '@/lib/store';
@@ -20,6 +21,12 @@ export default function DataScreen() {
   const [pending, setPending] = useState<AppData | null>(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  const [copies, setCopies] = useState<BackupInfo[]>([]);
+  const [restoring, setRestoring] = useState<BackupInfo | null>(null);
+
+  useEffect(() => {
+    listBackups().then(setCopies, () => setCopies([]));
+  }, []);
 
   const load = (text: string) => {
     try {
@@ -100,8 +107,29 @@ export default function DataScreen() {
           <Row icon="share-outline" title="Condividi…" tint onPress={share} />
         </Group>
         <GroupFooter>
-          {`${data.drills.length} esercizi e ${data.sessions.length} sessioni, salvati solo su questo telefono. Ogni tanto salva un backup (per esempio mandandolo a te stesso su WhatsApp o in Drive): se cambi telefono lo reimporti da qui.`}
+          {`${data.drills.length} esercizi e ${data.sessions.length} sessioni, salvati solo su questo telefono. Ogni tanto salva un backup fuori dal telefono (per esempio mandandolo a te stesso su WhatsApp o in Drive): se cambi o perdi il telefono lo reimporti da qui.`}
         </GroupFooter>
+
+        {copies.length > 0 && (
+          <>
+            <GroupHeader>Copie automatiche</GroupHeader>
+            <Group inset={54}>
+              {copies.map((c) => (
+                <Row
+                  key={c.uri}
+                  icon={c.kind === 'daily' ? 'time-outline' : 'arrow-undo-outline'}
+                  title={copyTitle(c)}
+                  value={`${c.data.drills.length} es. · ${c.data.sessions.length} sess.`}
+                  onPress={() => setRestoring(c)}
+                />
+              ))}
+            </Group>
+            <GroupFooter>
+              Ogni giorno, alla prima apertura, l’app salva da sola una copia dei dati su questo telefono, e ne salva una anche prima di ogni
+              importazione o ripristino. Tiene le ultime 14. Tocca una copia per tornare a quei dati.
+            </GroupFooter>
+          </>
+        )}
 
         <GroupHeader>Aggiornamenti</GroupHeader>
         <Group>
@@ -131,6 +159,25 @@ export default function DataScreen() {
         ]}
       />
       <Alert
+        visible={!!restoring}
+        title="Ripristinare questa copia?"
+        message={`${restoring ? copyTitle(restoring) : ''}: ${restoring?.data.drills.length} esercizi e ${restoring?.data.sessions.length} sessioni. Sostituiranno i dati presenti ora, di cui l’app salva prima una copia.`}
+        onDismiss={() => setRestoring(null)}
+        actions={[
+          { label: 'Annulla', onPress: () => setRestoring(null) },
+          {
+            label: 'Ripristina',
+            bold: true,
+            onPress: () => {
+              if (restoring) replaceAll(restoring.data);
+              setRestoring(null);
+              toast('Copia ripristinata');
+              router.back();
+            },
+          },
+        ]}
+      />
+      <Alert
         visible={!!error}
         title="Importazione non riuscita"
         message={error}
@@ -139,4 +186,11 @@ export default function DataScreen() {
       />
     </View>
   );
+}
+
+function copyTitle(c: BackupInfo) {
+  const date = c.date.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+  if (c.kind === 'daily') return date.charAt(0).toUpperCase() + date.slice(1);
+  const time = c.date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  return `Prima dell’importazione, ${date} ${time}`;
 }
