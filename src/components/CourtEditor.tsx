@@ -1,13 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { useRef, useState } from 'react';
-import { Modal, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import { Appbar, Button, IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Modal, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { COURT } from '@/lib/theme';
+import { COURT, usePalette } from '@/lib/theme';
 import type { Point, Scheme } from '@/lib/types';
 import { Court } from './Court';
+import { NavBar, NavButton, T } from './ui';
 
 type Tool = 'p' | 'c' | 'k' | 'b' | 'm' | 'z';
 
@@ -79,7 +79,8 @@ export function CourtEditor({
 }
 
 function EditorBody({ initial, onDone, onCancel }: { initial: Scheme; onDone: (s: Scheme) => void; onCancel: () => void }) {
-  const theme = useTheme();
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
   const [scheme, setScheme] = useState<Scheme>(() => clone(initial));
   const [preview, setPreview] = useState<Scheme | null>(null);
   const [hist, setHist] = useState<Scheme[]>([]);
@@ -140,97 +141,92 @@ function EditorBody({ initial, onDone, onCancel }: { initial: Scheme; onDone: (s
   const empty = !Object.keys(scheme).length;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-        <Appbar.Header statusBarHeight={0}>
-          <Appbar.Action icon="close" onPress={onCancel} accessibilityLabel="Annulla" />
-          <Appbar.Content title="Schema" />
-          <Button mode="text" onPress={() => onDone(scheme)} style={{ marginRight: 8 }}>
-            Fine
-          </Button>
-        </Appbar.Header>
+    <View style={{ flex: 1, backgroundColor: p.bg, paddingBottom: insets.bottom }}>
+      <NavBar
+        left={<NavButton label="Annulla" onPress={onCancel} />}
+        title="Schema"
+        right={<NavButton label="Fine" bold onPress={() => onDone(scheme)} />}
+      />
 
-        <View style={styles.box} onLayout={onBox}>
-          {size.w > 0 && (
-            <View
-              style={{
-                width: size.w,
-                height: size.h,
-                borderRadius: 16,
-                overflow: 'hidden',
-                marginTop: Math.max(0, (box.h - size.h) / 2),
-              }}
-            >
-              <Court scheme={preview ?? scheme} variant="edit" />
-              {/* transparent layer that receives touches: locationX/Y are relative to it */}
-              <View
-                style={StyleSheet.absoluteFill}
-                onStartShouldSetResponder={() => true}
-                onMoveShouldSetResponder={() => true}
-                onResponderTerminationRequest={() => false}
-                onResponderGrant={onGrant}
-                onResponderMove={onMove}
-                onResponderRelease={onRelease}
-                onResponderTerminate={onTerminate}
-              />
-            </View>
-          )}
-        </View>
-
-        <View style={styles.actions}>
-          <IconButton
-            icon="undo"
-            disabled={!hist.length}
-            onPress={() => {
-              setScheme(hist[hist.length - 1]);
-              setHist((h) => h.slice(0, -1));
-            }}
-            accessibilityLabel="Annulla l'ultimo segno"
-          />
-          <Text variant="bodySmall" style={{ flex: 1, textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
-            {HINT[tool]}
-          </Text>
-          <Button
-            disabled={empty}
-            onPress={() => {
-              setHist((h) => [...h, scheme]);
-              setScheme({});
+      <View style={styles.box} onLayout={onBox}>
+        {size.w > 0 && (
+          <View
+            style={{
+              width: size.w,
+              height: size.h,
+              borderRadius: 14,
+              overflow: 'hidden',
+              marginTop: Math.max(0, (box.h - size.h) / 2),
             }}
           >
-            Svuota
-          </Button>
-        </View>
+            <Court scheme={preview ?? scheme} variant="edit" />
+            {/* transparent layer that receives touches: locationX/Y are relative to it */}
+            <View
+              style={StyleSheet.absoluteFill}
+              onStartShouldSetResponder={() => true}
+              onMoveShouldSetResponder={() => true}
+              onResponderTerminationRequest={() => false}
+              onResponderGrant={onGrant}
+              onResponderMove={onMove}
+              onResponderRelease={onRelease}
+              onResponderTerminate={onTerminate}
+            />
+          </View>
+        )}
+      </View>
 
-        <View style={[styles.tools, { backgroundColor: theme.colors.surfaceVariant }]}>
-          {TOOLS.map(({ key, label }) => {
-            const on = key === tool;
-            const color = on ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant;
-            return (
-              <TouchableRipple
-                key={key}
-                onPress={() => setTool(key)}
-                borderless
-                style={[styles.tool, on && { backgroundColor: theme.colors.secondaryContainer }]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-              >
-                <View style={{ alignItems: 'center', gap: 4 }}>
-                  <ToolIcon t={key} color={color} />
-                  <Text variant="labelMedium" style={{ color }}>
-                    {label}
-                  </Text>
-                </View>
-              </TouchableRipple>
-            );
-          })}
-        </View>
-      </SafeAreaView>
+      <View style={styles.actions}>
+        <NavButton
+          icon="arrow-undo"
+          disabled={!hist.length}
+          onPress={() => {
+            setScheme(hist[hist.length - 1]);
+            setHist((h) => h.slice(0, -1));
+          }}
+          accessibilityLabel="Annulla l'ultimo segno"
+        />
+        <T size={13} color={p.secondary} style={{ flex: 1, textAlign: 'center' }}>
+          {HINT[tool]}
+        </T>
+        <NavButton
+          label="Svuota"
+          disabled={empty}
+          onPress={() => {
+            setHist((h) => [...h, scheme]);
+            setScheme({});
+          }}
+        />
+      </View>
+
+      <View style={[styles.tools, { backgroundColor: p.track }]}>
+        {TOOLS.map(({ key, label }) => {
+          const on = key === tool;
+          const color = on ? p.tint : p.text;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setTool(key)}
+              style={[styles.tool, on && [styles.toolOn, { backgroundColor: p.thumb }]]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+            >
+              <ToolIcon t={key} color={color} />
+              <T size={12} weight={on ? 'semibold' : 'medium'} color={color}>
+                {label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { flex: 1, alignItems: 'center', marginHorizontal: 16, marginTop: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
-  tools: { flexDirection: 'row', margin: 16, marginTop: 4, borderRadius: 16, padding: 4, gap: 4 },
-  tool: { flex: 1, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  tools: { flexDirection: 'row', margin: 16, marginTop: 4, borderRadius: 12, padding: 3, gap: 2 },
+  tool: { flex: 1, borderRadius: 9, paddingVertical: 7, alignItems: 'center', gap: 3 },
+  toolOn: { elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
 });
 

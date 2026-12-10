@@ -1,32 +1,52 @@
 import { router } from 'expo-router';
 import { FlatList, View } from 'react-native';
-import { Appbar, Divider, Text, useTheme } from 'react-native-paper';
 
 import { playersLabel } from '@/lib/constants';
 import { useData } from '@/lib/store';
+import { usePalette } from '@/lib/theme';
 import { DrillRow } from './DrillRow';
+import { LargeTitle, NavBar, T } from './ui';
 
 export function FavoritesTab() {
   const { data } = useData();
-  const theme = useTheme();
+  const p = usePalette();
   const list = data.drills.filter((d) => data.favorites.includes(d.id));
   return (
     <View style={{ flex: 1 }}>
-      <Appbar.Header>
-        <Appbar.Content title="Preferiti" />
-      </Appbar.Header>
+      <NavBar />
       <FlatList
         data={list}
         keyExtractor={(d) => d.id}
-        renderItem={({ item: d }) => (
-          <DrillRow drill={d} subtitle={`${d.stroke} · ${d.level}, ${playersLabel(d.players)}`} onPress={() => router.push(`/drill/${d.id}`)} />
-        )}
-        ItemSeparatorComponent={() => <Divider style={{ marginLeft: 104 }} />}
-        ListEmptyComponent={
-          <Text variant="bodyLarge" style={{ padding: 48, textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
-            Nessun preferito. Apri un esercizio e tocca la stella.
-          </Text>
+        ListHeaderComponent={
+          <View style={{ marginBottom: 12 }}>
+            <LargeTitle>Preferiti</LargeTitle>
+          </View>
         }
+        renderItem={({ item: d, index }) => (
+          <View
+            style={{
+              marginHorizontal: 16,
+              overflow: 'hidden',
+              borderTopLeftRadius: index === 0 ? 12 : 0,
+              borderTopRightRadius: index === 0 ? 12 : 0,
+              borderBottomLeftRadius: index === list.length - 1 ? 12 : 0,
+              borderBottomRightRadius: index === list.length - 1 ? 12 : 0,
+            }}
+          >
+            <DrillRow
+              drill={d}
+              first={index === 0}
+              subtitle={`${d.stroke} · ${d.level}, ${playersLabel(d.players)}`}
+              onPress={() => router.push(`/drill/${d.id}`)}
+            />
+          </View>
+        )}
+        ListEmptyComponent={
+          <T color={p.secondary} style={{ padding: 48, textAlign: 'center' }}>
+            Nessun preferito. Apri un esercizio e tocca la stella.
+          </T>
+        }
+        contentContainerStyle={{ paddingBottom: 32 }}
       />
     </View>
   );

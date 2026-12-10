@@ -2,71 +2,37 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Appbar,
-  Button,
-  Chip,
-  Dialog,
-  HelperText,
-  List,
-  Menu,
-  Portal,
-  Text,
-  TextInput,
-  TouchableRipple,
-  useTheme,
-} from 'react-native-paper';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { Court } from '@/components/Court';
 import { CourtEditor } from '@/components/CourtEditor';
+import {
+  ActionSheet,
+  Alert,
+  AlertField,
+  Field,
+  Group,
+  GroupFooter,
+  GroupHeader,
+  NavBar,
+  NavButton,
+  Row,
+  Segmented,
+  T,
+} from '@/components/ui';
 import { LEVELS, MATERIALS, newId, PLAYERS, STROKES } from '@/lib/constants';
 import { keepVideo, removeFile } from '@/lib/files';
 import { useData, useToast } from '@/lib/store';
+import { usePalette } from '@/lib/theme';
 import type { Drill, Level, Scheme, Video } from '@/lib/types';
 
-function Picker({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const theme = useTheme();
-  return (
-    <Menu
-      visible={open}
-      onDismiss={() => setOpen(false)}
-      anchor={
-        <List.Item
-          title={label}
-          right={() => (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text variant="bodyLarge" style={{ color: theme.colors.primary }}>
-                {value}
-              </Text>
-              <List.Icon icon="menu-down" color={theme.colors.primary} />
-            </View>
-          )}
-          onPress={() => setOpen(true)}
-        />
-      }
-    >
-      {options.map((o) => (
-        <Menu.Item
-          key={o}
-          title={o}
-          leadingIcon={o === value ? 'check' : undefined}
-          onPress={() => {
-            onChange(o);
-            setOpen(false);
-          }}
-        />
-      ))}
-    </Menu>
-  );
-}
+type Choice = { title: string; value: string; options: string[]; set: (v: string) => void };
 
 export default function EditDrill() {
   const params = useLocalSearchParams<{ id?: string; stroke?: string }>();
   const { drill, saveDrill, deleteDrill } = useData();
   const toast = useToast();
-  const theme = useTheme();
+  const p = usePalette();
   const editing = params.id ? drill(params.id) : undefined;
 
   const [name, setName] = useState(editing?.name ?? '');
@@ -82,6 +48,7 @@ export default function EditDrill() {
   const [video, setVideo] = useState<Video | null>(editing?.video ?? null);
   const [scheme, setScheme] = useState<Scheme>(editing?.scheme ?? {});
   const [drawing, setDrawing] = useState(false);
+  const [choice, setChoice] = useState<Choice | null>(null);
   const [linkDialog, setLinkDialog] = useState(false);
   const [link, setLink] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -90,6 +57,12 @@ export default function EditDrill() {
 
   const strokes = useMemo(() => (STROKES.includes(stroke) ? STROKES : [...STROKES, stroke]), [stroke]);
   const mats = useMemo(() => [...MATERIALS, ...material.filter((m) => !MATERIALS.includes(m))], [material]);
+
+  const addExtra = () => {
+    const m = extraMat.trim();
+    if (m) setMaterial((x) => (x.includes(m) ? x : [...x, m[0].toUpperCase() + m.slice(1)]));
+    setExtraMat('');
+  };
 
   const pickVideo = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsEditing: false, quality: 1 });
@@ -147,174 +120,129 @@ export default function EditDrill() {
     router.dismissTo('/');
   };
 
+  const hasScheme = Object.keys(scheme).length > 0;
+
   return (
     <View style={{ flex: 1 }}>
-      <Appbar.Header>
-        <Appbar.Action icon="close" onPress={() => router.back()} accessibilityLabel="Annulla" />
-        <Appbar.Content title={editing ? 'Modifica esercizio' : 'Nuovo esercizio'} />
-        <Button mode="contained" onPress={save} style={{ marginRight: 12 }} disabled={busy}>
-          {editing ? 'Salva' : 'Aggiungi'}
-        </Button>
-      </Appbar.Header>
+      <NavBar
+        left={<NavButton label="Annulla" onPress={() => router.back()} />}
+        title={editing ? 'Modifica' : 'Nuovo esercizio'}
+        right={<NavButton label={editing ? 'Salva' : 'Aggiungi'} bold onPress={save} disabled={busy} />}
+      />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-          <View style={styles.pad}>
-            <TextInput
-              mode="outlined"
-              label="Nome"
-              placeholder="Es. Dritto in corsa"
+        <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+          <Group>
+            <Field
+              placeholder="Nome dell’esercizio"
               value={name}
               onChangeText={(t) => {
                 setName(t);
                 if (t.trim()) setNameError(false);
               }}
-              error={nameError}
+              accessibilityLabel="Nome"
             />
-            <HelperText type="error" visible={nameError}>
-              Dai un nome all’esercizio.
-            </HelperText>
-          </View>
-
-          <Picker label="Colpo" value={stroke} options={strokes} onChange={setStroke} />
-          <Picker label="Giocatori" value={players} options={PLAYERS.includes(players) ? PLAYERS : [...PLAYERS, players]} onChange={setPlayers} />
-
-          <List.Subheader>Livello</List.Subheader>
-          <View style={[styles.chips, { marginTop: 0 }]}>
-            {LEVELS.map((l) => (
-              <Chip
-                key={l}
-                mode="outlined"
-                selected={l === level}
-                showSelectedCheck={false}
-                onPress={() => setLevel(l)}
-                style={l === level ? { backgroundColor: theme.colors.secondaryContainer, borderColor: theme.colors.secondaryContainer } : undefined}
-              >
-                {l}
-              </Chip>
-            ))}
-          </View>
-
-          <List.Subheader>Schema</List.Subheader>
-          <TouchableRipple onPress={() => setDrawing(true)} style={styles.preview} borderless accessibilityLabel="Disegna lo schema">
-            <View style={{ flex: 1 }}>
-              <Court scheme={scheme} variant="big" />
-              <View style={[styles.pill, { backgroundColor: theme.colors.inverseSurface }]}>
-                <Text variant="labelLarge" style={{ color: theme.colors.inverseOnSurface }}>
-                  {Object.keys(scheme).length ? 'Modifica schema' : 'Tocca per disegnare'}
-                </Text>
-              </View>
+          </Group>
+          {nameError && (
+            <View style={{ marginHorizontal: 32, marginTop: 7 }}>
+              <T size={13} color={p.destructive}>
+                Dai un nome all’esercizio.
+              </T>
             </View>
-          </TouchableRipple>
+          )}
 
-          <List.Subheader>Obiettivo e materiale</List.Subheader>
-          <View style={styles.pad}>
-            <TextInput mode="outlined" label="Obiettivo" placeholder="Es. precisione" value={goal} onChangeText={setGoal} />
-          </View>
-          <View style={styles.chips}>
+          <Group style={{ marginTop: 24 }}>
+            <Row title="Colpo" value={stroke} chevron onPress={() => setChoice({ title: 'Colpo', value: stroke, options: strokes, set: setStroke })} />
+            <Row
+              title="Giocatori"
+              value={players}
+              chevron
+              onPress={() =>
+                setChoice({ title: 'Giocatori', value: players, options: PLAYERS.includes(players) ? PLAYERS : [...PLAYERS, players], set: setPlayers })
+              }
+            />
+            <View style={{ paddingHorizontal: 16, paddingTop: 11, paddingBottom: 12, gap: 9 }}>
+              <T>Livello</T>
+              <Segmented options={LEVELS} value={level} onChange={setLevel} />
+            </View>
+          </Group>
+
+          <GroupHeader>Schema sul campo</GroupHeader>
+          <Group>
+            <Pressable onPress={() => setDrawing(true)} accessibilityRole="button" accessibilityLabel="Disegna lo schema" style={{ aspectRatio: 2 }}>
+              <Court scheme={scheme} variant="big" />
+            </Pressable>
+            <Row icon="brush-outline" title={hasScheme ? 'Modifica schema' : 'Disegna lo schema'} tint onPress={() => setDrawing(true)} />
+          </Group>
+
+          <GroupHeader>Obiettivo</GroupHeader>
+          <Group>
+            <Field placeholder="Es. precisione" value={goal} onChangeText={setGoal} accessibilityLabel="Obiettivo" />
+          </Group>
+
+          <GroupHeader>Materiale</GroupHeader>
+          <Group>
             {mats.map((m) => {
               const on = material.includes(m);
               return (
-                <Chip
-                  key={m}
-                  mode="outlined"
-                  selected={on}
-                  showSelectedCheck
-                  style={on ? { backgroundColor: theme.colors.secondaryContainer, borderColor: theme.colors.secondaryContainer } : undefined}
-                  onPress={() => setMaterial((x) => (on ? x.filter((y) => y !== m) : [...x, m]))}
-                >
-                  {m}
-                </Chip>
+                <Row key={m} title={m} check={on} onPress={() => setMaterial((x) => (on ? x.filter((y) => y !== m) : [...x, m]))} />
               );
             })}
-          </View>
-          <View style={[styles.pad, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-            <TextInput
-              mode="outlined"
-              dense
-              style={{ flex: 1 }}
-              label="Altro materiale"
-              value={extraMat}
-              onChangeText={setExtraMat}
-              onSubmitEditing={() => {
-                const m = extraMat.trim();
-                if (m) setMaterial((x) => (x.includes(m) ? x : [...x, m[0].toUpperCase() + m.slice(1)]));
-                setExtraMat('');
-              }}
-            />
-            <Button
-              disabled={!extraMat.trim()}
-              onPress={() => {
-                const m = extraMat.trim();
-                if (m) setMaterial((x) => (x.includes(m) ? x : [...x, m[0].toUpperCase() + m.slice(1)]));
-                setExtraMat('');
-              }}
-            >
-              Aggiungi
-            </Button>
-          </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Field placeholder="Altro materiale" value={extraMat} onChangeText={setExtraMat} onSubmitEditing={addExtra} returnKeyType="done" />
+              </View>
+              <NavButton label="Aggiungi" disabled={!extraMat.trim()} onPress={addExtra} />
+            </View>
+          </Group>
 
-          <List.Subheader>Come si svolge</List.Subheader>
-          <View style={styles.pad}>
-            <TextInput
-              mode="outlined"
+          <GroupHeader>Come si svolge</GroupHeader>
+          <Group>
+            <Field
               multiline
               placeholder="Posizioni, colpi, ripetizioni, quando si cambia."
               value={description}
               onChangeText={setDescription}
-              style={{ minHeight: 120 }}
+              accessibilityLabel="Come si svolge"
             />
-          </View>
+          </Group>
 
-          <List.Subheader>Varianti</List.Subheader>
-          <View style={[styles.pad, { gap: 12 }]}>
-            <TextInput mode="outlined" label="Più facile" placeholder="Es. palla più lenta" value={easier} onChangeText={setEasier} />
-            <TextInput mode="outlined" label="Più difficile" placeholder="Es. bersaglio più piccolo" value={harder} onChangeText={setHarder} />
-          </View>
+          <GroupHeader>Varianti</GroupHeader>
+          <Group>
+            <Field label="Più facile" placeholder="Es. palla più lenta" value={easier} onChangeText={setEasier} />
+            <Field label="Più difficile" placeholder="Es. bersaglio più piccolo" value={harder} onChangeText={setHarder} />
+          </Group>
 
-          <List.Subheader>Video (facoltativo)</List.Subheader>
-          {video ? (
-            <List.Item
-              title={video.kind === 'file' ? video.name || 'Video dalla galleria' : video.url}
-              titleNumberOfLines={1}
-              left={(p) => <List.Icon {...p} icon={video.kind === 'file' ? 'filmstrip' : 'link-variant'} />}
-              right={(p) => <List.Icon {...p} icon="close" />}
-              onPress={() => setVideo(null)}
-              description="Tocca per togliere il video"
-            />
-          ) : (
-            <View style={[styles.pad, { flexDirection: 'row', gap: 8 }]}>
-              <Button mode="outlined" icon="filmstrip" onPress={pickVideo} loading={busy} disabled={busy}>
-                Dalla galleria
-              </Button>
-              <Button
-                mode="outlined"
-                icon="link-variant"
+          <GroupHeader>Video (facoltativo)</GroupHeader>
+          <Group>
+            {video ? (
+              <Row
+                icon={video.kind === 'file' ? 'film-outline' : 'link-outline'}
+                title={video.kind === 'file' ? video.name || 'Video dalla galleria' : video.url}
+              />
+            ) : (
+              <Row icon="film-outline" title={busy ? 'Copio il video…' : 'Scegli dalla galleria'} tint onPress={busy ? undefined : pickVideo} />
+            )}
+            {video ? (
+              <Row icon="close-circle-outline" title="Togli il video" destructive onPress={() => setVideo(null)} />
+            ) : (
+              <Row
+                icon="link-outline"
+                title="Aggiungi un link"
+                tint
                 onPress={() => {
                   setLink('');
                   setLinkDialog(true);
                 }}
-              >
-                Link
-              </Button>
-            </View>
-          )}
-
-          <Text variant="bodySmall" style={[styles.pad, { marginTop: 16, color: theme.colors.onSurfaceVariant }]}>
-            Bastano nome e colpo: il resto si può completare dopo.
-          </Text>
+              />
+            )}
+          </Group>
+          <GroupFooter>Bastano nome e colpo: il resto si può completare dopo.</GroupFooter>
 
           {editing && (
-            <Button
-              mode="contained-tonal"
-              icon="delete-outline"
-              buttonColor={theme.colors.errorContainer}
-              textColor={theme.colors.onErrorContainer}
-              style={[styles.pad, { marginTop: 24 }]}
-              onPress={() => setConfirmDelete(true)}
-            >
-              Elimina esercizio
-            </Button>
+            <Group style={{ marginTop: 32 }}>
+              <Row title="Elimina esercizio" destructive center onPress={() => setConfirmDelete(true)} />
+            </Group>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -329,57 +257,52 @@ export default function EditDrill() {
         }}
       />
 
-      <Portal>
-        <Dialog visible={linkDialog} onDismiss={() => setLinkDialog(false)}>
-          <Dialog.Title>Link al video</Dialog.Title>
-          <Dialog.Content>
-            <TextInput
-              mode="outlined"
-              label="Indirizzo"
-              placeholder="https://…"
-              value={link}
-              onChangeText={setLink}
-              autoCapitalize="none"
-              keyboardType="url"
-              autoFocus
-            />
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setLinkDialog(false)}>Annulla</Button>
-            <Button
-              disabled={!link.trim()}
-              onPress={() => {
-                const u = link.trim();
-                setVideo({ kind: 'link', url: /^https?:\/\//i.test(u) ? u : `https://${u}` });
-                setLinkDialog(false);
-              }}
-            >
-              Aggiungi
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+      <ActionSheet
+        visible={!!choice}
+        title={choice?.title}
+        onCancel={() => setChoice(null)}
+        actions={(choice?.options ?? []).map((o) => ({
+          label: o,
+          checked: o === choice?.value,
+          onPress: () => {
+            choice?.set(o);
+            setChoice(null);
+          },
+        }))}
+      />
 
-        <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
-          <Dialog.Icon icon="delete-outline" />
-          <Dialog.Title style={{ textAlign: 'center' }}>Eliminare l’esercizio?</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">“{editing?.name}” verrà tolto anche dalle sessioni e dai preferiti.</Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setConfirmDelete(false)}>Annulla</Button>
-            <Button textColor={theme.colors.error} onPress={remove}>
-              Elimina
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <Alert
+        visible={linkDialog}
+        title="Link al video"
+        message="Incolla l’indirizzo del video (YouTube, Drive…)."
+        onDismiss={() => setLinkDialog(false)}
+        actions={[
+          { label: 'Annulla', onPress: () => setLinkDialog(false) },
+          {
+            label: 'Aggiungi',
+            bold: true,
+            disabled: !link.trim(),
+            onPress: () => {
+              const u = link.trim();
+              setVideo({ kind: 'link', url: /^https?:\/\//i.test(u) ? u : `https://${u}` });
+              setLinkDialog(false);
+            },
+          },
+        ]}
+      >
+        <AlertField placeholder="https://…" value={link} onChangeText={setLink} autoCapitalize="none" keyboardType="url" autoFocus />
+      </Alert>
+
+      <Alert
+        visible={confirmDelete}
+        title="Eliminare l’esercizio?"
+        message={`“${editing?.name}” verrà tolto anche dalle sessioni e dai preferiti.`}
+        onDismiss={() => setConfirmDelete(false)}
+        actions={[
+          { label: 'Annulla', onPress: () => setConfirmDelete(false) },
+          { label: 'Elimina', destructive: true, bold: true, onPress: remove },
+        ]}
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  pad: { marginHorizontal: 16 },
-  preview: { marginHorizontal: 16, aspectRatio: 2, borderRadius: 16, overflow: 'hidden' },
-  pill: { position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 16, marginTop: 12, marginBottom: 12 },
-});

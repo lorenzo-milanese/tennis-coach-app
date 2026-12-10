@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Appbar, FAB, Menu, Searchbar } from 'react-native-paper';
 
 import { playersLabel } from '@/lib/constants';
 import { useData } from '@/lib/store';
 import { DrillRow } from './DrillRow';
 import { DrillSections, filterDrills } from './DrillSections';
 import { StrokeChips } from './StrokeChips';
+import { ActionSheet, LargeTitle, NavBar, NavButton, SearchField } from './ui';
 
 export function ExercisesTab() {
   const { data, isFav } = useData();
@@ -18,44 +18,51 @@ export function ExercisesTab() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Appbar.Header>
-        <Appbar.Content title="Esercizi" />
-        <Menu
-          visible={menu}
-          onDismiss={() => setMenu(false)}
-          anchor={<Appbar.Action icon="dots-vertical" onPress={() => setMenu(true)} accessibilityLabel="Altre opzioni" />}
-        >
-          <Menu.Item
-            leadingIcon="swap-vertical"
-            title="Importa ed esporta dati"
-            onPress={() => {
-              setMenu(false);
-              router.push('/data');
-            }}
-          />
-        </Menu>
-      </Appbar.Header>
-      <Searchbar placeholder="Cerca" value={q} onChangeText={setQ} style={{ marginHorizontal: 16, marginBottom: 4 }} />
-      <View>
-        <StrokeChips value={stroke} onChange={setStroke} />
-      </View>
+      <NavBar
+        right={
+          <>
+            <NavButton icon="ellipsis-horizontal-circle-outline" onPress={() => setMenu(true)} accessibilityLabel="Altre opzioni" />
+            <NavButton
+              icon="add"
+              onPress={() => router.push({ pathname: '/drill/edit', params: stroke === 'Tutti' ? {} : { stroke } })}
+              accessibilityLabel="Nuovo esercizio"
+            />
+          </>
+        }
+      />
       <DrillSections
         drills={list}
         extra={data.favorites}
-        renderItem={(d) => (
+        header={
+          <View>
+            <LargeTitle>Esercizi</LargeTitle>
+            <SearchField value={q} onChangeText={setQ} />
+            <StrokeChips value={stroke} onChange={setStroke} />
+          </View>
+        }
+        renderItem={(d, first) => (
           <DrillRow
             drill={d}
+            first={first}
             subtitle={`${d.level}, ${playersLabel(d.players)}`}
             fav={isFav(d.id)}
             onPress={() => router.push(`/drill/${d.id}`)}
           />
         )}
       />
-      <FAB
-        icon="plus"
-        label="Nuovo esercizio"
-        style={{ position: 'absolute', right: 16, bottom: 16 }}
-        onPress={() => router.push({ pathname: '/drill/edit', params: stroke === 'Tutti' ? {} : { stroke } })}
+      <ActionSheet
+        visible={menu}
+        onCancel={() => setMenu(false)}
+        actions={[
+          {
+            label: 'Importa ed esporta dati',
+            icon: 'swap-vertical',
+            onPress: () => {
+              setMenu(false);
+              router.push('/data');
+            },
+          },
+        ]}
       />
     </View>
   );

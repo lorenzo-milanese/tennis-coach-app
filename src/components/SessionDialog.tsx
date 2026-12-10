@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Dialog, Portal, TextInput } from 'react-native-paper';
+
+import { Alert, AlertField } from './ui';
 
 type Props = {
   visible: boolean;
@@ -13,31 +14,26 @@ type Props = {
 
 /** Creates or renames a session: a name and a free note (group, court, day…). */
 export function SessionDialog(props: Props) {
-  return (
-    <Portal>
-      <Dialog visible={props.visible} onDismiss={props.onDismiss}>
-        {props.visible && <SessionForm {...props} />}
-      </Dialog>
-    </Portal>
-  );
+  // remount the form every time it opens, so it starts from the initial values
+  return props.visible ? <SessionForm {...props} /> : null;
 }
 
 function SessionForm({ title, initialName = '', initialNote = '', confirm, onDismiss, onSave }: Props) {
   const [name, setName] = useState(initialName);
   const [note, setNote] = useState(initialNote);
   return (
-    <>
-      <Dialog.Title>{title}</Dialog.Title>
-      <Dialog.Content style={{ gap: 12 }}>
-        <TextInput mode="outlined" label="Nome" placeholder="Es. Gruppo intermedi" value={name} onChangeText={setName} autoFocus />
-        <TextInput mode="outlined" label="Nota (facoltativa)" placeholder="Es. Martedì, 4 allievi, campo 2" value={note} onChangeText={setNote} />
-      </Dialog.Content>
-      <Dialog.Actions>
-        <Button onPress={onDismiss}>Annulla</Button>
-        <Button disabled={!name.trim()} onPress={() => onSave(name.trim(), note.trim())}>
-          {confirm}
-        </Button>
-      </Dialog.Actions>
-    </>
+    <Alert
+      visible
+      title={title}
+      message="Dai un nome alla sessione e, se vuoi, una nota."
+      onDismiss={onDismiss}
+      actions={[
+        { label: 'Annulla', onPress: onDismiss },
+        { label: confirm, bold: true, disabled: !name.trim(), onPress: () => onSave(name.trim(), note.trim()) },
+      ]}
+    >
+      <AlertField placeholder="Nome, es. Gruppo intermedi" value={name} onChangeText={setName} autoFocus />
+      <AlertField placeholder="Nota, es. Martedì, campo 2" value={note} onChangeText={setNote} />
+    </Alert>
   );
 }

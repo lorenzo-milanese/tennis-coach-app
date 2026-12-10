@@ -6,7 +6,8 @@ import * as Sharing from 'expo-sharing';
 import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Appbar, Button, Card, Dialog, List, Portal, Text, useTheme } from 'react-native-paper';
+
+import { Alert, BackButton, Group, GroupFooter, GroupHeader, LargeTitle, NavBar, Row } from '@/components/ui';
 
 import { readText, writeTemp } from '@/lib/files';
 import { makeBackup, parseImport } from '@/lib/importExport';
@@ -16,7 +17,6 @@ import type { AppData } from '@/lib/types';
 export default function DataScreen() {
   const { data, replaceAll } = useData();
   const toast = useToast();
-  const theme = useTheme();
   const [pending, setPending] = useState<AppData | null>(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
@@ -80,99 +80,63 @@ export default function DataScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Appbar.Header>
-        <Appbar.BackAction onPress={() => router.back()} />
-        <Appbar.Content title="Dati" />
-      </Appbar.Header>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}>
-        <Card mode="contained">
-          <Card.Title title="Importa" subtitle="Dalla web app o da un backup" />
-          <Card.Content>
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              Nella web app tocca “Esporta dati per la nuova app” in fondo alla lista degli esercizi, poi qui scegli il file oppure incolla
-              il testo copiato. I dati importati sostituiscono quelli presenti in questa app.
-            </Text>
-          </Card.Content>
-          <Card.Actions style={{ flexWrap: 'wrap' }}>
-            <Button icon="content-paste" onPress={fromClipboard}>
-              Incolla
-            </Button>
-            <Button mode="contained" icon="file-upload-outline" onPress={fromFile}>
-              Scegli file
-            </Button>
-          </Card.Actions>
-        </Card>
+      <NavBar left={<BackButton label="Esercizi" onPress={() => router.back()} />} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+        <LargeTitle>Dati</LargeTitle>
 
-        <Card mode="contained">
-          <Card.Title title="Backup" subtitle={`${data.drills.length} esercizi · ${data.sessions.length} sessioni`} />
-          <Card.Content>
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              I dati sono salvati solo su questo telefono. Ogni tanto salva un backup (per esempio mandandolo a te stesso su WhatsApp o in
-              Drive): se cambi telefono lo reimporti da qui.
-            </Text>
-          </Card.Content>
-          <Card.Actions style={{ flexWrap: 'wrap' }}>
-            <Button icon="content-copy" onPress={copy}>
-              Copia
-            </Button>
-            <Button mode="contained" icon="share-variant" onPress={share}>
-              Condividi
-            </Button>
-          </Card.Actions>
-        </Card>
+        <GroupHeader>Importa</GroupHeader>
+        <Group inset={54}>
+          <Row icon="clipboard-outline" title="Incolla dagli appunti" tint onPress={fromClipboard} />
+          <Row icon="document-outline" title="Scegli un file" tint onPress={fromFile} />
+        </Group>
+        <GroupFooter>
+          Dalla web app o da un backup. Nella web app tocca “Esporta dati per la nuova app” in fondo alla lista degli esercizi, poi qui scegli il
+          file oppure incolla il testo copiato. I dati importati sostituiscono quelli presenti in questa app.
+        </GroupFooter>
 
-        <Card mode="contained">
-          <Card.Title title="Aggiornamenti" />
-          <List.Item title="Versione" description={version + (updated ? ` · aggiornata il ${updated}` : '')} />
-          <Card.Content>
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              L’app scarica da sola le novità quando si apre e le usa dall’apertura successiva.
-            </Text>
-          </Card.Content>
-          {Updates.isEnabled && (
-            <Card.Actions>
-              <Button icon="update" onPress={checkUpdate} loading={checking} disabled={checking}>
-                Controlla ora
-              </Button>
-            </Card.Actions>
-          )}
-        </Card>
+        <GroupHeader>Backup</GroupHeader>
+        <Group inset={54}>
+          <Row icon="copy-outline" title="Copia negli appunti" tint onPress={copy} />
+          <Row icon="share-outline" title="Condividi…" tint onPress={share} />
+        </Group>
+        <GroupFooter>
+          {`${data.drills.length} esercizi e ${data.sessions.length} sessioni, salvati solo su questo telefono. Ogni tanto salva un backup (per esempio mandandolo a te stesso su WhatsApp o in Drive): se cambi telefono lo reimporti da qui.`}
+        </GroupFooter>
+
+        <GroupHeader>Aggiornamenti</GroupHeader>
+        <Group>
+          <Row title="Versione" value={version + (updated ? ` · ${updated}` : '')} />
+          {Updates.isEnabled && <Row title={checking ? 'Controllo…' : 'Controlla ora'} tint onPress={checking ? undefined : checkUpdate} />}
+        </Group>
+        <GroupFooter>L’app scarica da sola le novità quando si apre e le usa dall’apertura successiva.</GroupFooter>
       </ScrollView>
 
-      <Portal>
-        <Dialog visible={!!pending} onDismiss={() => setPending(null)}>
-          <Dialog.Icon icon="database-import-outline" />
-          <Dialog.Title style={{ textAlign: 'center' }}>Importare i dati?</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              Trovati {pending?.drills.length} esercizi, {pending?.sessions.length} sessioni e {pending?.favorites.length} preferiti. Sostituiranno
-              i {data.drills.length} esercizi e le {data.sessions.length} sessioni presenti ora.
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setPending(null)}>Annulla</Button>
-            <Button
-              onPress={() => {
-                if (pending) replaceAll(pending);
-                setPending(null);
-                toast('Dati importati');
-                router.back();
-              }}
-            >
-              Importa
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-        <Dialog visible={!!error} onDismiss={() => setError('')}>
-          <Dialog.Title>Importazione non riuscita</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">{error}</Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setError('')}>OK</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <Alert
+        visible={!!pending}
+        title="Importare i dati?"
+        message={`Trovati ${pending?.drills.length} esercizi, ${pending?.sessions.length} sessioni e ${pending?.favorites.length} preferiti. Sostituiranno i ${data.drills.length} esercizi e le ${data.sessions.length} sessioni presenti ora.`}
+        onDismiss={() => setPending(null)}
+        actions={[
+          { label: 'Annulla', onPress: () => setPending(null) },
+          {
+            label: 'Importa',
+            bold: true,
+            onPress: () => {
+              if (pending) replaceAll(pending);
+              setPending(null);
+              toast('Dati importati');
+              router.back();
+            },
+          },
+        ]}
+      />
+      <Alert
+        visible={!!error}
+        title="Importazione non riuscita"
+        message={error}
+        onDismiss={() => setError('')}
+        actions={[{ label: 'OK', bold: true, onPress: () => setError('') }]}
+      />
     </View>
   );
 }

@@ -1,9 +1,10 @@
 import { useMemo, type ReactElement } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
-import { Divider, List, Text, useTheme } from 'react-native-paper';
+import { SectionList, View } from 'react-native';
 
 import { STROKES } from '@/lib/constants';
+import { usePalette } from '@/lib/theme';
 import type { Drill } from '@/lib/types';
+import { GroupHeader, T } from './ui';
 
 export function filterDrills(drills: Drill[], stroke: string, query: string) {
   const q = query.trim().toLowerCase();
@@ -14,23 +15,23 @@ export function filterDrills(drills: Drill[], stroke: string, query: string) {
   );
 }
 
-/** Drill list grouped by stroke, as in the web app. */
+/** Drill list grouped by stroke, one rounded card per stroke. */
 export function DrillSections({
   drills,
   renderItem,
   header,
   footer,
   extra,
-  bottomPad = 96,
+  bottomPad = 32,
 }: {
   drills: Drill[];
-  renderItem: (d: Drill) => ReactElement;
+  renderItem: (d: Drill, first: boolean) => ReactElement;
   header?: ReactElement;
   footer?: ReactElement;
   extra?: unknown;
   bottomPad?: number;
 }) {
-  const theme = useTheme();
+  const p = usePalette();
   const sections = useMemo(() => {
     const order = [...STROKES, ...new Set(drills.map((d) => d.stroke).filter((s) => !STROKES.includes(s)))];
     return order
@@ -42,25 +43,35 @@ export function DrillSections({
     <SectionList
       sections={sections}
       keyExtractor={(d) => d.id}
-      renderItem={({ item }) => renderItem(item)}
-      renderSectionHeader={({ section }) => <List.Subheader style={{ backgroundColor: theme.colors.background }}>{section.title}</List.Subheader>}
-      ItemSeparatorComponent={() => <Divider style={{ marginLeft: 104 }} />}
+      renderItem={({ item, index, section }) => (
+        <View
+          style={{
+            marginHorizontal: 16,
+            overflow: 'hidden',
+            borderTopLeftRadius: index === 0 ? 12 : 0,
+            borderTopRightRadius: index === 0 ? 12 : 0,
+            borderBottomLeftRadius: index === section.data.length - 1 ? 12 : 0,
+            borderBottomRightRadius: index === section.data.length - 1 ? 12 : 0,
+          }}
+        >
+          {renderItem(item, index === 0)}
+        </View>
+      )}
+      renderSectionHeader={({ section }) => <GroupHeader style={{ marginTop: 18 }}>{section.title}</GroupHeader>}
       ListHeaderComponent={header}
       ListFooterComponent={footer}
       ListEmptyComponent={
-        <View style={styles.empty}>
-          <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+        <View style={{ padding: 48 }}>
+          <T color={p.secondary} style={{ textAlign: 'center' }}>
             Nessun esercizio trovato.
-          </Text>
+          </T>
         </View>
       }
       extraData={extra}
-      stickySectionHeadersEnabled
+      stickySectionHeadersEnabled={false}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       contentContainerStyle={{ paddingBottom: bottomPad }}
     />
   );
 }
-
-const styles = StyleSheet.create({ empty: { padding: 48 } });

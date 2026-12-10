@@ -24,7 +24,9 @@ All data is stored on the phone, so the app works offline on court. Storage goes
 
 - Expo SDK 58, React Native, TypeScript
 - `expo-router` for navigation
-- `react-native-paper` (Material 3) for the UI, with a clay-red theme, light and dark
+- Apple-style UI (large titles, inset grouped lists, action sheets) built in `src/components/ui.tsx`,
+  with a clay-red tint, light and dark; Inter font and Ionicons
+- `react-native-paper` only as the theme provider
 - `react-native-svg` for the court
 - `@react-native-async-storage/async-storage` for local storage
 - `expo-updates` for over-the-air updates
@@ -34,7 +36,7 @@ All data is stored on the phone, so the app works offline on court. Storage goes
 | Path | Contents |
 | --- | --- |
 | `src/app/` | Screens (expo-router): tabs, drill detail and editor, session, drill picker, data |
-| `src/components/` | Court drawing and editor, lists, dialogs, tabs |
+| `src/components/` | Court drawing and editor, lists, dialogs, tabs, shared UI kit (`ui.tsx`) |
 | `src/lib/` | Types, storage, import and export, theme, sample data |
 | `docs/GUIDA.md` | Step-by-step guide (in Italian): emulator, Expo account, APK, installing on the phone |
 

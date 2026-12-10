@@ -1,53 +1,75 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
-import { Appbar, Avatar, Divider, FAB, List, Text, useTheme } from 'react-native-paper';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { useData } from '@/lib/store';
+import { usePalette } from '@/lib/theme';
 import { SessionDialog } from './SessionDialog';
+import { LargeTitle, NavBar, NavButton, T } from './ui';
 
 export function SessionsTab() {
   const { data, createSession } = useData();
-  const theme = useTheme();
+  const p = usePalette();
   const [creating, setCreating] = useState(false);
+  const last = data.sessions.length - 1;
 
   return (
     <View style={{ flex: 1 }}>
-      <Appbar.Header>
-        <Appbar.Content title="Sessioni" />
-      </Appbar.Header>
+      <NavBar right={<NavButton icon="add" onPress={() => setCreating(true)} accessibilityLabel="Nuova sessione" />} />
       <FlatList
         data={data.sessions}
         keyExtractor={(s) => s.id}
-        renderItem={({ item: s }) => {
+        ListHeaderComponent={
+          <View style={{ marginBottom: 12 }}>
+            <LargeTitle>Sessioni</LargeTitle>
+          </View>
+        }
+        renderItem={({ item: s, index }) => {
           const n = s.items.length;
           return (
-            <List.Item
-              title={s.name}
-              description={[s.note, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`].filter(Boolean).join('\n')}
-              descriptionNumberOfLines={2}
-              left={() => (
-                <Avatar.Text
-                  size={44}
-                  label={String(n)}
-                  style={{ backgroundColor: theme.colors.primaryContainer, marginLeft: 16 }}
-                  color={theme.colors.onPrimaryContainer}
-                />
-              )}
-              right={(p) => <List.Icon {...p} icon="chevron-right" />}
-              onPress={() => router.push(`/session/${s.id}`)}
-            />
+            <View
+              style={{
+                marginHorizontal: 16,
+                overflow: 'hidden',
+                borderTopLeftRadius: index === 0 ? 12 : 0,
+                borderTopRightRadius: index === 0 ? 12 : 0,
+                borderBottomLeftRadius: index === last ? 12 : 0,
+                borderBottomRightRadius: index === last ? 12 : 0,
+              }}
+            >
+              <Pressable
+                onPress={() => router.push(`/session/${s.id}`)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.pressed : p.card }]}
+              >
+                <View style={[styles.badge, { backgroundColor: p.tintSoft }]}>
+                  <T size={17} weight="bold" color={p.tint}>
+                    {n}
+                  </T>
+                </View>
+                <View style={[styles.body, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.separator }]}>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <T weight="medium" numberOfLines={1}>
+                      {s.name}
+                    </T>
+                    <T size={14} color={p.secondary} numberOfLines={2}>
+                      {[s.note, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`].filter(Boolean).join(' · ')}
+                    </T>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={p.tertiary} />
+                </View>
+              </Pressable>
+            </View>
           );
         }}
-        ItemSeparatorComponent={() => <Divider style={{ marginLeft: 76 }} />}
         ListEmptyComponent={
-          <Text variant="bodyLarge" style={{ padding: 48, textAlign: 'center', color: theme.colors.onSurfaceVariant }}>
-            Nessuna sessione. Creane una con il pulsante in basso.
-          </Text>
+          <T color={p.secondary} style={{ padding: 48, textAlign: 'center' }}>
+            Nessuna sessione. Creane una con il + in alto.
+          </T>
         }
-        contentContainerStyle={{ paddingBottom: 96 }}
+        contentContainerStyle={{ paddingBottom: 32 }}
       />
-      <FAB icon="plus" label="Nuova sessione" style={{ position: 'absolute', right: 16, bottom: 16 }} onPress={() => setCreating(true)} />
       <SessionDialog
         visible={creating}
         title="Nuova sessione"
@@ -62,3 +84,9 @@ export function SessionsTab() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
+  badge: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingVertical: 10, paddingRight: 12 },
+});

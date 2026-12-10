@@ -1,10 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
-import { Button, Dialog, List, Portal } from 'react-native-paper';
 
 import { useData, useToast } from '@/lib/store';
 import { SessionDialog } from './SessionDialog';
+import { ActionSheet } from './ui';
 
 /** "Add to a session" from a drill's detail screen. */
 export function AddToSessionDialog({ drillId, visible, onDismiss }: { drillId: string; visible: boolean; onDismiss: () => void }) {
@@ -21,41 +20,23 @@ export function AddToSessionDialog({ drillId, visible, onDismiss }: { drillId: s
 
   return (
     <>
-      <Portal>
-        <Dialog visible={visible && !creating} onDismiss={onDismiss}>
-          <Dialog.Title>Aggiungi a una sessione</Dialog.Title>
-          <Dialog.ScrollArea style={{ paddingHorizontal: 0, maxHeight: 360 }}>
-            <ScrollView>
-              {data.sessions.map((s) => {
-                const n = s.items.filter((x) => x === drillId).length;
-                return (
-                  <List.Item
-                    key={s.id}
-                    title={s.name}
-                    description={[s.note, n ? 'già presente' : ''].filter(Boolean).join(' · ') || undefined}
-                    left={(p) => <List.Icon {...p} icon="clipboard-list-outline" />}
-                    onPress={() => add(s.id, s.name)}
-                    style={{ paddingHorizontal: 12 }}
-                  />
-                );
-              })}
-              <List.Item
-                title="Nuova sessione…"
-                left={(p) => <List.Icon {...p} icon="plus" />}
-                onPress={() => setCreating(true)}
-                style={{ paddingHorizontal: 12 }}
-              />
-            </ScrollView>
-          </Dialog.ScrollArea>
-          <Dialog.Actions>
-            <Button onPress={onDismiss}>Annulla</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <ActionSheet
+        visible={visible && !creating}
+        title="Aggiungi a una sessione"
+        onCancel={onDismiss}
+        actions={[
+          ...data.sessions.map((s) => ({
+            label: s.name,
+            note: s.items.includes(drillId) ? 'Già presente' : s.note || undefined,
+            onPress: () => add(s.id, s.name),
+          })),
+          { label: 'Nuova sessione…', icon: 'add-circle-outline' as const, onPress: () => setCreating(true) },
+        ]}
+      />
       <SessionDialog
         visible={visible && creating}
         title="Nuova sessione"
-        confirm="Crea e aggiungi"
+        confirm="Crea"
         onDismiss={() => setCreating(false)}
         onSave={(name, note) => {
           const sid = createSession(name, note);

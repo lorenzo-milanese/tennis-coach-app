@@ -2,20 +2,21 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Appbar, Button, Searchbar, Text, useTheme } from 'react-native-paper';
 
 import { DrillRow } from '@/components/DrillRow';
 import { DrillSections, filterDrills } from '@/components/DrillSections';
 import { StrokeChips } from '@/components/StrokeChips';
+import { NavBar, NavButton, SearchField, T } from '@/components/ui';
 import { playersLabel } from '@/lib/constants';
 import { useData, useToast } from '@/lib/store';
+import { usePalette } from '@/lib/theme';
 
 /** Adds drills to a session: search, stroke filter, ordered multiple selection. */
 export default function PickDrills() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, session, addToSession } = useData();
   const toast = useToast();
-  const theme = useTheme();
+  const p = usePalette();
   const [q, setQ] = useState('');
   const [stroke, setStroke] = useState('Tutti');
   const [picked, setPicked] = useState<string[]>([]);
@@ -24,7 +25,7 @@ export default function PickDrills() {
   const list = filterDrills(data.drills, stroke, q);
 
   const toggle = (did: string) => {
-    setPicked((p) => (p.includes(did) ? p.filter((x) => x !== did) : [...p, did]));
+    setPicked((x) => (x.includes(did) ? x.filter((y) => y !== did) : [...x, did]));
     Haptics.selectionAsync().catch(() => {});
   };
 
@@ -38,42 +39,43 @@ export default function PickDrills() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Appbar.Header>
-        <Appbar.Action icon="close" onPress={() => router.back()} accessibilityLabel="Annulla" />
-        <Appbar.Content title={s ? `Aggiungi a ${s.name}` : 'Aggiungi esercizi'} />
-        <Button mode="contained" disabled={!picked.length} onPress={confirm} style={{ marginRight: 12 }}>
-          {picked.length ? `Aggiungi (${picked.length})` : 'Aggiungi'}
-        </Button>
-      </Appbar.Header>
-      <Searchbar placeholder="Cerca" value={q} onChangeText={setQ} style={{ marginHorizontal: 16, marginBottom: 4 }} />
-      <View>
-        <StrokeChips value={stroke} onChange={setStroke} />
-      </View>
+      <NavBar
+        left={<NavButton label="Annulla" onPress={() => router.back()} />}
+        title="Aggiungi esercizi"
+        right={<NavButton label={picked.length ? `Aggiungi (${picked.length})` : 'Aggiungi'} bold disabled={!picked.length} onPress={confirm} />}
+      />
       <DrillSections
         drills={list}
         extra={picked}
-        bottomPad={32}
-        renderItem={(d) => {
+        header={
+          <View style={{ paddingTop: 8 }}>
+            {!!s && (
+              <T size={13} color={p.secondary} style={{ marginHorizontal: 16, marginBottom: 8 }}>
+                Tocca gli esercizi nell’ordine in cui vuoi farli: vanno in fondo a {s.name}.
+              </T>
+            )}
+            <SearchField value={q} onChangeText={setQ} />
+            <StrokeChips value={stroke} onChange={setStroke} />
+          </View>
+        }
+        renderItem={(d, first) => {
           const k = picked.indexOf(d.id);
           const on = k >= 0;
           return (
             <DrillRow
               drill={d}
+              first={first}
               subtitle={inSession.has(d.id) ? 'Già nella sessione' : `${d.level}, ${playersLabel(d.players)}`}
               onPress={() => toggle(d.id)}
               right={
                 <View
-                  style={[
-                    styles.check,
-                    { borderColor: on ? theme.colors.primary : theme.colors.outline },
-                    on && { backgroundColor: theme.colors.primary },
-                  ]}
+                  style={[styles.check, { borderColor: on ? p.tint : p.tertiary }, on && { backgroundColor: p.tint }]}
                   accessibilityLabel={on ? `Scelto, numero ${k + 1}` : 'Non scelto'}
                 >
                   {on && (
-                    <Text variant="labelMedium" style={{ color: theme.colors.onPrimary, fontWeight: '700' }}>
+                    <T size={13} weight="bold" color={p.onTint} style={{ lineHeight: 16 }}>
                       {k + 1}
-                    </Text>
+                    </T>
                   )}
                 </View>
               }
@@ -86,5 +88,5 @@ export default function PickDrills() {
 }
 
 const styles = StyleSheet.create({
-  check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

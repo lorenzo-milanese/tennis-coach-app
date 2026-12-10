@@ -1,10 +1,13 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { usePalette } from '@/lib/theme';
 import type { Drill } from '@/lib/types';
 import { Court } from './Court';
+import { T } from './ui';
 
+/** Drill row inside a grouped list: court thumbnail, name, details. */
 function DrillRowBase({
   drill,
   subtitle,
@@ -12,6 +15,9 @@ function DrillRowBase({
   onPress,
   onLongPress,
   fav,
+  first,
+  chevron = true,
+  left,
 }: {
   drill: Drill;
   subtitle: string;
@@ -19,32 +25,43 @@ function DrillRowBase({
   onPress?: () => void;
   onLongPress?: () => void;
   fav?: boolean;
+  first?: boolean;
+  chevron?: boolean;
+  left?: ReactNode;
 }) {
-  const theme = useTheme();
+  const p = usePalette();
   return (
-    <TouchableRipple onPress={onPress} onLongPress={onLongPress} accessibilityRole="button">
-      <View style={styles.row}>
-        <View style={styles.thumb}>
-          <Court scheme={drill.scheme} variant="thumb" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyLarge" numberOfLines={2}>
-            {drill.name}
-          </Text>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        </View>
-        {fav && <Icon source="star" size={18} color={theme.colors.tertiary} />}
-        {right}
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? p.pressed : p.card }]}
+    >
+      {left}
+      <View style={styles.thumb}>
+        <Court scheme={drill.scheme} variant="thumb" />
       </View>
-    </TouchableRipple>
+      <View style={[styles.body, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.separator }]}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <T size={16} numberOfLines={2}>
+            {drill.name}
+          </T>
+          <T size={14} color={p.secondary} numberOfLines={1}>
+            {subtitle}
+          </T>
+        </View>
+        {fav && <Ionicons name="star" size={15} color={p.star} accessibilityLabel="Preferito" />}
+        {right}
+        {chevron && !right && <Ionicons name="chevron-forward" size={18} color={p.tertiary} />}
+      </View>
+    </Pressable>
   );
 }
 
 export const DrillRow = memo(DrillRowBase);
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 16, paddingRight: 16, minHeight: 72, paddingVertical: 8 },
-  thumb: { width: 72, height: 36, borderRadius: 6, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12 },
+  thumb: { width: 64, height: 32, borderRadius: 6, overflow: 'hidden' },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60, paddingVertical: 9, paddingRight: 12 },
 });
