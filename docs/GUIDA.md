@@ -33,43 +33,28 @@ npx expo start
 
 ## 3. Account Expo e collegamento del progetto (una volta sola)
 
+Tutto dal browser, senza Terminale.
+
 1. Crea un account gratuito su [expo.dev/signup](https://expo.dev/signup). Non serve la carta di credito.
-2. Nel Terminale, nella cartella del progetto:
+2. Su [expo.dev](https://expo.dev), in alto, **Create a project** (o **New project**): nome `tennis-coach-app`, poi **Create**.
+3. Nella pagina del progetto copia il **Project ID** (una sigla lunga con trattini) e il tuo **nome utente** Expo, e mandali in chat: li inserisco io in `app.json`.
 
-   ```sh
-   npx eas-cli@latest login
-   npx eas-cli@latest init
-   npx eas-cli@latest update:configure
-   ```
+## 4. Token per GitHub (una volta sola)
 
-   `init` crea il progetto su expo.dev; `update:configure` aggiunge in `app.json` l'indirizzo degli aggiornamenti. Rispondi sì alle domande.
-3. Salva le modifiche su GitHub:
+Serve perché GitHub possa pubblicare gli aggiornamenti a nome tuo.
 
-   ```sh
-   git add app.json eas.json
-   git commit -m "Collega il progetto a Expo"
-   git push
-   ```
+1. Vai su [expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens) e premi **Create token**.
+2. Nome: `github`. Premi **Create** e **copia il token** (si vede una volta sola).
+3. Apri il repository su GitHub: **Settings** (in alto, l'ingranaggio) → nel menu a sinistra **Secrets and variables** → **Actions**.
+4. Premi **New repository secret**. In **Name** scrivi `EXPO_TOKEN`, in **Secret** incolla il token, poi **Add secret**.
 
-## 4. Mandare un aggiornamento all'app
+## 5. Aggiornamenti automatici e APK
 
-Dopo aver fatto le modifiche e averle salvate su main, dal Terminale nella cartella del progetto:
+**Aggiornamenti**: da qui in poi, ogni commit su `main` pubblica da solo l'aggiornamento (scheda **Actions** del repository, workflow *Update the app*). L'app del maestro lo scarica quando viene aperta e lo mostra dall'apertura successiva; in **⋮ → Importa ed esporta dati → Controlla ora** si applica subito.
 
-```sh
-npm run update:preview
-```
+Gli aggiornamenti valgono per le modifiche all'app (schermate, testi, logica). Se si aggiunge una libreria con codice nativo o si cambia la `version` in `app.json`, serve un nuovo APK da reinstallare.
 
-L'app del maestro scarica l'aggiornamento da sola quando viene aperta e lo mostra dall'apertura successiva; in **⋮ → Importa ed esporta dati → Controlla ora** si applica subito.
-
-Gli aggiornamenti valgono per le modifiche all'app (schermate, testi, logica). Se si aggiunge una libreria con codice nativo o si cambia la `version` in `app.json`, serve una nuova build (punto 5) da reinstallare.
-
-## 5. Creare l'APK per il maestro
-
-```sh
-npx eas-cli@latest build --platform android --profile preview
-```
-
-La build gira sui server di Expo (piano gratuito: fino a 15 build Android al mese, in coda a bassa priorità, quindi può volerci un po'). Alla domanda sul keystore rispondi sì: Expo lo genera e lo conserva. Alla fine il terminale mostra un link e un QR code per scaricare l'APK; lo trovi anche su expo.dev, nella pagina *Builds* del progetto.
+**APK**: scheda **Actions** → a sinistra *Build the APK* → **Run workflow** → **Run workflow**. La build gira sui server di Expo (piano gratuito: fino a 15 build Android al mese, in coda a bassa priorità, quindi può volerci anche mezz'ora). Quando è pronta la trovi su [expo.dev](https://expo.dev), nel progetto, pagina **Builds**: lì ci sono il link e il QR code per scaricare l'APK.
 
 ## 6. Installare l'app sul telefono del maestro
 

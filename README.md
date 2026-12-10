@@ -15,7 +15,7 @@ The app UI is in Italian; the code and docs are in English.
 - **Add to a session** straight from a drill's detail screen
 - **Favorites**
 - **Import from the old web app** and JSON **backups** (⋮ → Importa ed esporta dati)
-- **Over-the-air updates** with EAS Update, applied on the next launch
+- **Over-the-air updates** with EAS Update, published from GitHub Actions on every push and applied on the next launch
 
 All data is stored on the phone, so the app works offline on court. Storage goes through
 [`src/lib/storage.ts`](src/lib/storage.ts) only, so an online database can replace it later.
@@ -53,11 +53,18 @@ Release APK (built on Expo's servers, free plan):
 npx eas-cli@latest build --platform android --profile preview
 ```
 
-Publish an update to the installed app:
+Publish an update to the installed app by hand:
 
 ```bash
 npm run update:preview
 ```
 
-The first-time setup (Expo account, `eas init`, `eas update:configure`) is described in
+GitHub Actions does the same without a computer:
+
+- [`update.yml`](.github/workflows/update.yml) publishes an EAS Update on every push to `main`
+- [`build-apk.yml`](.github/workflows/build-apk.yml) starts an APK build on Expo's servers (run it from the Actions tab)
+
+Both need the `EXPO_TOKEN` repository secret.
+
+The first-time setup (Expo account, project link, `EXPO_TOKEN`) is described in
 [docs/GUIDA.md](docs/GUIDA.md).

@@ -1,0 +1,61 @@
+# Publishes an EAS Update to the installed app (channel "preview") on every push to main.
+# Needs the EXPO_TOKEN repository secret (see docs/GUIDA.md). Until the secret and the
+# Expo project link exist, the job only prints what is missing and ends without failing.
+name: Update the app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: eas-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check setup
+        id: setup
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          ready=true
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice::EXPO_TOKEN secret missing: add it in Settings > Secrets and variables > Actions."
+            ready=false
+          fi
+          if ! grep -q '"projectId"' app.json; then
+            echo "::notice::app.json is not linked to an Expo project yet: run eas init and eas update:configure."
+            ready=false
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install
+        if: steps.setup.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Lint and typecheck
+        if: steps.setup.outputs.ready == 'true'
+        run: npm run lint && npm run typecheck
+
+      - name: Publish the update
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          MESSAGE: ${{ github.event.head_commit.message || 'Manual update' }}
+        run: eas update --channel preview --environment preview --message "$MESSAGE" --non-interactive
