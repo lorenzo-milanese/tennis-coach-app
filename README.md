@@ -31,6 +31,12 @@ All data is stored on the phone, so the app works offline on court. Storage goes
 - `react-native-svg` for the court
 - `@react-native-async-storage/async-storage` for local storage
 - `expo-updates` for over-the-air updates
+- Native modules installed ahead of time so future features ship as updates, without a new APK:
+  `expo-calendar`, `expo-notifications`, `expo-print`, `expo-media-library`, `expo-image`,
+  `expo-sqlite`, `expo-secure-store`, `expo-web-browser`, `expo-crypto`, `expo-device`,
+  `react-native-gesture-handler`, `react-native-reanimated`, `react-native-webview`.
+  Their permissions are declared in `app.json` and only asked when a feature needs them.
+  Adding any other native module needs a new APK: bump `version` in `app.json` first.
 
 ## Project layout
 

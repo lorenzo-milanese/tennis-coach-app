@@ -2,7 +2,7 @@
   "expo": {
     "name": "Esercizi Tennis",
     "slug": "tennis-coach-app",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "scheme": "eserciziotennis",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -36,10 +36,38 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "L'app usa la galleria per allegare un video a un esercizio."
+          "photosPermission": "L'app usa la galleria per allegare un video o una foto a un esercizio.",
+          "cameraPermission": "L'app usa la fotocamera per riprendere un esercizio.",
+          "microphonePermission": "L'app usa il microfono per l'audio dei video degli esercizi."
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "L'app usa il calendario per mettere le sessioni in agenda."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "L'app usa la galleria per salvare i video degli esercizi.",
+          "savePhotosPermission": "L'app salva nella galleria i video degli esercizi.",
+          "granularPermissions": [
+            "photo",
+            "video"
+          ]
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#B4441C"
+        }
+      ],
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-web-browser"
     ],
     "owner": "lorenzo-milanese1",
     "updates": {
