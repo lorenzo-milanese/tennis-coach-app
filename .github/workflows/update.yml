@@ -1,0 +1,46 @@
+# A ogni commit su main pubblica l'aggiornamento sull'app installata (canale "preview").
+# Serve il segreto EXPO_TOKEN nel repository (vedi README).
+name: Aggiorna l'app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: eas-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Controlla EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "Manca il segreto EXPO_TOKEN: aggiungilo in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      - name: Pubblica l'aggiornamento
+        env:
+          MESSAGE: ${{ github.event.head_commit.message || 'Aggiornamento manuale' }}
+        run: eas update --channel preview --environment preview --message "$MESSAGE" --non-interactive
