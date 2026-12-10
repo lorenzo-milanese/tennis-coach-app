@@ -6,7 +6,7 @@ import { Button, Dialog, List, Portal } from 'react-native-paper';
 import { useData, useToast } from '@/lib/store';
 import { SessionDialog } from './SessionDialog';
 
-/** "Aggiungi a una sessione" dal dettaglio di un esercizio. */
+/** "Add to a session" from a drill's detail screen. */
 export function AddToSessionDialog({ drillId, visible, onDismiss }: { drillId: string; visible: boolean; onDismiss: () => void }) {
   const { data, addToSession, createSession } = useData();
   const toast = useToast();

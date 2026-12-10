@@ -128,7 +128,7 @@ export default function EditDrill() {
       video,
       scheme: Object.keys(scheme).length ? scheme : { p: [[60, 208]] },
     };
-    // se il video è stato tolto o cambiato, elimina la vecchia copia
+    // if the video was removed or replaced, delete the old copy
     if (editing?.video?.kind === 'file' && (video?.kind !== 'file' || video.uri !== editing.video.uri)) removeFile(editing.video.uri);
     saveDrill(d);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -172,7 +172,7 @@ export default function EditDrill() {
               error={nameError}
             />
             <HelperText type="error" visible={nameError}>
-              Dai un nome all'esercizio.
+              Dai un nome all’esercizio.
             </HelperText>
           </View>
 
@@ -182,7 +182,14 @@ export default function EditDrill() {
           <List.Subheader>Livello</List.Subheader>
           <View style={[styles.chips, { marginTop: 0 }]}>
             {LEVELS.map((l) => (
-              <Chip key={l} mode="outlined" selected={l === level} showSelectedCheck={false} onPress={() => setLevel(l)}>
+              <Chip
+                key={l}
+                mode="outlined"
+                selected={l === level}
+                showSelectedCheck={false}
+                onPress={() => setLevel(l)}
+                style={l === level ? { backgroundColor: theme.colors.secondaryContainer, borderColor: theme.colors.secondaryContainer } : undefined}
+              >
                 {l}
               </Chip>
             ))}
@@ -213,6 +220,7 @@ export default function EditDrill() {
                   mode="outlined"
                   selected={on}
                   showSelectedCheck
+                  style={on ? { backgroundColor: theme.colors.secondaryContainer, borderColor: theme.colors.secondaryContainer } : undefined}
                   onPress={() => setMaterial((x) => (on ? x.filter((y) => y !== m) : [...x, m]))}
                 >
                   {m}
@@ -353,9 +361,9 @@ export default function EditDrill() {
 
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
           <Dialog.Icon icon="delete-outline" />
-          <Dialog.Title style={{ textAlign: 'center' }}>Eliminare l'esercizio?</Dialog.Title>
+          <Dialog.Title style={{ textAlign: 'center' }}>Eliminare l’esercizio?</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodyMedium">"{editing?.name}" verrà tolto anche dalle sessioni e dai preferiti.</Text>
+            <Text variant="bodyMedium">“{editing?.name}” verrà tolto anche dalle sessioni e dai preferiti.</Text>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirmDelete(false)}>Annulla</Button>

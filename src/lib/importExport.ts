@@ -2,7 +2,7 @@ import { LEVELS, MATERIALS, newId } from './constants';
 import { SAMPLE_DRILLS, SAMPLE_SESSIONS } from './seed';
 import type { AppData, Drill, Level, Scheme, Session } from './types';
 
-/** Esercizio come lo salva la web app (campi abbreviati). */
+/** A drill as the web app saves it (short field names). */
 export type PwaDrill = {
   id: string;
   n: string;
@@ -56,7 +56,7 @@ export function cleanScheme(s: unknown): Scheme {
 
 const level = (v: unknown): Level => (LEVELS.includes(v as Level) ? (v as Level) : 'Tutti');
 
-/** "Cesto, coni" → ["Cesto", "Coni"], con i nomi dell'elenco standard quando corrispondono. */
+/** "Cesto, coni" → ["Cesto", "Coni"], using the standard list's names when they match. */
 export function splitMaterial(m: unknown): string[] {
   const s = dash(m);
   if (!s) return [];
@@ -76,7 +76,7 @@ export function fromPwaDrill(d: PwaDrill): Drill {
   const v = Array.isArray(d.v) ? d.v.filter((x): x is string => typeof x === 'string') : [];
   let easier = stripPrefix(v, 'Più facile:');
   let harder = stripPrefix(v, 'Più difficile:');
-  // varianti senza prefisso: la prima va in "più facile", la seconda in "più difficile"
+  // variants without a prefix: the first becomes "easier", the second "harder"
   const loose = v.filter((x) => !/^più (facile|difficile):/i.test(x));
   if (!easier && loose[0]) easier = loose.shift()!;
   if (!harder && loose[0]) harder = loose.shift()!;
@@ -129,14 +129,14 @@ function cleanSessions(list: unknown, drillIds: Set<string>): Session[] {
       name: str(s.name) || 'Sessione',
       note: str(s.note),
       items: (Array.isArray(s.items) ? s.items : [])
-        // la web app salvava anche {id, t}: teniamo solo l'id, niente minuti
+        // the web app also saved {id, t}: keep only the id, no minutes
         .map((it) => (typeof it === 'string' ? it : str((it as { id?: unknown } | null)?.id)))
         .filter((id) => drillIds.has(id)),
     }));
 }
 
 function finish(drills: Drill[], sessions: unknown, favorites: unknown): AppData {
-  // id doppi: tiene l'ultimo
+  // duplicate ids: keep the last one
   const map = new Map<string, Drill>();
   drills.forEach((d) => map.set(d.id, d));
   const list = [...map.values()];
@@ -148,7 +148,7 @@ function finish(drills: Drill[], sessions: unknown, favorites: unknown): AppData
   };
 }
 
-/** Converte il salvataggio grezzo della web app (localStorage "tennis-drills-v1"). */
+/** Converts the web app's raw save (localStorage "tennis-drills-v1"). */
 function fromPwaStorage(o: Record<string, unknown>): AppData {
   const D: PwaDrill[] = SAMPLE_DRILLS.map((d) => ({ ...d }));
   (Array.isArray(o.u) ? o.u : []).forEach((u: PwaDrill) => {
@@ -164,7 +164,7 @@ function fromPwaStorage(o: Record<string, unknown>): AppData {
   return finish(drills, sessions, o.f);
 }
 
-/** Legge un testo JSON esportato dalla web app o un backup di questa app. */
+/** Reads JSON exported from the web app, or a backup of this app. */
 export function parseImport(text: string): AppData {
   let o: unknown;
   try {

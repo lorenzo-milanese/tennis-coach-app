@@ -6,9 +6,9 @@ import { COURT } from '@/lib/theme';
 import type { Scheme } from '@/lib/types';
 
 /**
- * Campo in terra rossa disegnato come nella web app.
- * Le coordinate dello schema sono sempre quelle del campo verticale (x 10–110, y 11.5–228.5);
- * miniatura e dettaglio lo ruotano in orizzontale, l'editor lo mostra verticale.
+ * Clay court, drawn as in the web app.
+ * Scheme coordinates always refer to the vertical court (x 10–110, y 11.5–228.5);
+ * the thumbnail and the detail view rotate it to horizontal, the editor shows it vertical.
  */
 export type CourtVariant = 'thumb' | 'big' | 'edit';
 
@@ -18,7 +18,7 @@ const VIEWBOX: Record<CourtVariant, string> = {
   edit: '-10 -20 140 280',
 };
 
-// Accorcia il segmento di a all'inizio e di b alla fine (per non coprire i giocatori).
+// Shortens the segment by a at the start and b at the end (so it does not cover the players).
 function cut(x1: number, y1: number, x2: number, y2: number, a: number, b: number) {
   const L = Math.hypot(x2 - x1, y2 - y1) || 1;
   const ux = (x2 - x1) / L;
@@ -52,7 +52,7 @@ function Arrow({
 }) {
   const [x1, y1, x2, y2] = seg;
   const c = cut(x1, y1, x2, y2, a, b);
-  // la punta finisce in (ex,ey); la linea si ferma alla base della punta
+  // the arrowhead tip is at (ex, ey); the line stops at the base of the head
   const bx = c.ex - c.ux * head;
   const by = c.ey - c.uy * head;
   const px = -c.uy * head * 0.55;

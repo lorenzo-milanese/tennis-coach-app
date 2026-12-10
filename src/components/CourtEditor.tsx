@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { Appbar, Button, IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -29,7 +29,7 @@ const TOOLS: { key: Tool; label: string }[] = [
   { key: 'z', label: 'Zona' },
 ];
 
-// Campo verticale: viewBox -10 -20 140 280 (rapporto 1:2)
+// Vertical court: viewBox -10 -20 140 280 (1:2 ratio)
 const VB = { x: -10, y: -20, w: 140, h: 280 };
 
 const clone = (s: Scheme): Scheme => JSON.parse(JSON.stringify(s));
@@ -71,79 +71,64 @@ export function CourtEditor({
   onDone: (s: Scheme) => void;
   onCancel: () => void;
 }) {
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onCancel} statusBarTranslucent>
+      {visible && <EditorBody initial={initial} onDone={onDone} onCancel={onCancel} />}
+    </Modal>
+  );
+}
+
+function EditorBody({ initial, onDone, onCancel }: { initial: Scheme; onDone: (s: Scheme) => void; onCancel: () => void }) {
   const theme = useTheme();
-  const [scheme, setScheme] = useState<Scheme>({});
+  const [scheme, setScheme] = useState<Scheme>(() => clone(initial));
   const [preview, setPreview] = useState<Scheme | null>(null);
   const [hist, setHist] = useState<Scheme[]>([]);
   const [tool, setTool] = useState<Tool>('p');
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [size, setSize] = useState({ w: 0, h: 0 });
-
-  useEffect(() => {
-    if (visible) {
-      setScheme(clone(initial));
-      setHist([]);
-      setPreview(null);
-    }
-  }, [visible, initial]);
-
-  // valori correnti letti dal PanResponder (creato una volta sola)
-  const live = useRef({ tool, scheme, size });
-  live.current = { tool, scheme, size };
   const drag = useRef<{ a: Point; b: Point } | null>(null);
 
   const toCourt = (x: number, y: number): Point => {
-    const { w, h } = live.current.size;
-    const cx = VB.x + (x / (w || 1)) * VB.w;
-    const cy = VB.y + (y / (h || 1)) * VB.h;
+    const cx = VB.x + (x / (size.w || 1)) * VB.w;
+    const cy = VB.y + (y / (size.h || 1)) * VB.h;
     const r = (n: number) => Math.round(n * 10) / 10;
     return [r(Math.max(-10, Math.min(130, cx))), r(Math.max(-20, Math.min(260, cy)))];
   };
 
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => {
-          const a = toCourt(e.nativeEvent.locationX, e.nativeEvent.locationY);
-          drag.current = { a, b: a };
-        },
-        onPanResponderMove: (e) => {
-          if (!drag.current) return;
-          drag.current.b = toCourt(e.nativeEvent.locationX, e.nativeEvent.locationY);
-          const t = live.current.tool;
-          if (t === 'b' || t === 'm' || t === 'z') {
-            const s = clone(live.current.scheme);
-            put(s, t, drag.current.a, drag.current.b);
-            setPreview(s);
-          }
-        },
-        onPanResponderRelease: () => {
-          const d = drag.current;
-          drag.current = null;
-          setPreview(null);
-          if (!d) return;
-          const t = live.current.tool;
-          const point = t === 'p' || t === 'c' || t === 'k';
-          if (point || Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]) > 6) {
-            const prev = live.current.scheme;
-            const s = clone(prev);
-            put(s, t, d.a, d.b);
-            setHist((h) => [...h, prev]);
-            setScheme(s);
-            Haptics.selectionAsync().catch(() => {});
-          }
-        },
-        onPanResponderTerminate: () => {
-          drag.current = null;
-          setPreview(null);
-        },
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  const onGrant = (e: GestureResponderEvent) => {
+    const a = toCourt(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    drag.current = { a, b: a };
+  };
+
+  const onMove = (e: GestureResponderEvent) => {
+    if (!drag.current) return;
+    drag.current.b = toCourt(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    if (tool === 'b' || tool === 'm' || tool === 'z') {
+      const s = clone(scheme);
+      put(s, tool, drag.current.a, drag.current.b);
+      setPreview(s);
+    }
+  };
+
+  const onRelease = () => {
+    const d = drag.current;
+    drag.current = null;
+    setPreview(null);
+    if (!d) return;
+    const point = tool === 'p' || tool === 'c' || tool === 'k';
+    if (point || Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]) > 6) {
+      const s = clone(scheme);
+      put(s, tool, d.a, d.b);
+      setHist((h) => [...h, scheme]);
+      setScheme(s);
+      Haptics.selectionAsync().catch(() => {});
+    }
+  };
+
+  const onTerminate = () => {
+    drag.current = null;
+    setPreview(null);
+  };
 
   const onBox = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -155,8 +140,7 @@ export function CourtEditor({
   const empty = !Object.keys(scheme).length;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onCancel} statusBarTranslucent>
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
         <Appbar.Header statusBarHeight={0}>
           <Appbar.Action icon="close" onPress={onCancel} accessibilityLabel="Annulla" />
           <Appbar.Content title="Schema" />
@@ -177,8 +161,17 @@ export function CourtEditor({
               }}
             >
               <Court scheme={preview ?? scheme} variant="edit" />
-              {/* superficie trasparente che riceve i tocchi: locationX/Y sono relativi a lei */}
-              <View style={StyleSheet.absoluteFill} {...pan.panHandlers} />
+              {/* transparent layer that receives touches: locationX/Y are relative to it */}
+              <View
+                style={StyleSheet.absoluteFill}
+                onStartShouldSetResponder={() => true}
+                onMoveShouldSetResponder={() => true}
+                onResponderTerminationRequest={() => false}
+                onResponderGrant={onGrant}
+                onResponderMove={onMove}
+                onResponderRelease={onRelease}
+                onResponderTerminate={onTerminate}
+              />
             </View>
           )}
         </View>
@@ -231,7 +224,6 @@ export function CourtEditor({
           })}
         </View>
       </SafeAreaView>
-    </Modal>
   );
 }
 

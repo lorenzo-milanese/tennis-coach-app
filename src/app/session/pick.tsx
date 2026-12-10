@@ -10,7 +10,7 @@ import { StrokeChips } from '@/components/StrokeChips';
 import { playersLabel } from '@/lib/constants';
 import { useData, useToast } from '@/lib/store';
 
-/** Aggiunge esercizi a una sessione: ricerca, filtro per colpo, selezione multipla in ordine. */
+/** Adds drills to a session: search, stroke filter, ordered multiple selection. */
 export default function PickDrills() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, session, addToSession } = useData();

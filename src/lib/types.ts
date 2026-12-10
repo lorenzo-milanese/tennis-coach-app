@@ -3,9 +3,9 @@ export type Segment = [number, number, number, number];
 export type Rect = [number, number, number, number];
 
 /**
- * Schema del campo, nelle coordinate del campo verticale (viewBox -10 -20 140 280).
- * Stesso formato della web app, così l'import è diretto.
- * p = allievi, c = maestro, k = coni, b = traiettorie palla, m = spostamenti, z = zone.
+ * Court scheme, in vertical-court coordinates (viewBox -10 -20 140 280).
+ * Same format as the web app, so importing is direct.
+ * p = students, c = coach, k = cones, b = ball paths, m = movements, z = zones.
  */
 export type Scheme = {
   p?: Point[];
@@ -41,7 +41,7 @@ export type Session = {
   id: string;
   name: string;
   note: string;
-  /** Id degli esercizi, in ordine. Lo stesso esercizio può comparire più volte. */
+  /** Drill ids, in order. The same drill can appear more than once. */
   items: string[];
 };
 

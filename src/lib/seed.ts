@@ -1,4 +1,4 @@
-// Esercizi e sessioni di esempio, gli stessi della web app (formato della web app).
+// Sample drills and sessions, the same as the web app (in the web app's format).
 import type { PwaDrill } from './importExport';
 
 export const SAMPLE_DRILLS: PwaDrill[] = [

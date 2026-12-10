@@ -3,9 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppData } from './types';
 
 /**
- * Unico punto in cui l'app legge e scrive i dati.
- * Oggi salva in locale sul telefono; per passare a un database online
- * (Supabase o Firebase) basta sostituire queste due funzioni.
+ * The only place where the app reads and writes its data.
+ * Today it saves locally on the phone; to move to an online database
+ * (Supabase or Firebase), replace these two functions.
  */
 const KEY = 'tennis-coach-data-v1';
 

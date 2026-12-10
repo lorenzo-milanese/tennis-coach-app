@@ -14,7 +14,7 @@ export function filterDrills(drills: Drill[], stroke: string, query: string) {
   );
 }
 
-/** Elenco di esercizi raggruppati per colpo, come nella web app. */
+/** Drill list grouped by stroke, as in the web app. */
 export function DrillSections({
   drills,
   renderItem,

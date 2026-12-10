@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-/** Copia un video scelto dalla galleria nella cartella dell'app, così resta disponibile. */
+/** Copies a video picked from the gallery into the app's folder, so it stays available. */
 export async function keepVideo(uri: string, name: string): Promise<string> {
   const dir = new Directory(Paths.document, 'video');
   if (!dir.exists) dir.create({ intermediates: true });
@@ -15,7 +15,7 @@ export function removeFile(uri: string) {
     const f = new File(uri);
     if (f.exists) f.delete();
   } catch {
-    // il file può non esistere più: va bene così
+    // the file may already be gone: that is fine
   }
 }
 

@@ -1,6 +1,6 @@
 import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
-// Palette Material 3 generata attorno al rosso terra battuta (#b8481f).
+// Material 3 palette built around the clay red (#b8481f).
 export const lightTheme: MD3Theme = {
   ...MD3LightTheme,
   colors: {

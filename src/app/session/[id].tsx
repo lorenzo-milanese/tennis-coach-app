@@ -152,7 +152,7 @@ export default function SessionScreen() {
         <Dialog visible={confirm} onDismiss={() => setConfirm(false)}>
           <Dialog.Title>Eliminare la sessione?</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodyMedium">Gli esercizi restano nell'archivio.</Text>
+            <Text variant="bodyMedium">Gli esercizi restano nell’archivio.</Text>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirm(false)}>Annulla</Button>

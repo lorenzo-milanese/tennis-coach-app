@@ -89,7 +89,7 @@ export default function DataScreen() {
           <Card.Title title="Importa" subtitle="Dalla web app o da un backup" />
           <Card.Content>
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              Nella web app tocca "Esporta dati per la nuova app" in fondo alla lista degli esercizi, poi qui scegli il file oppure incolla
+              Nella web app tocca “Esporta dati per la nuova app” in fondo alla lista degli esercizi, poi qui scegli il file oppure incolla
               il testo copiato. I dati importati sostituiscono quelli presenti in questa app.
             </Text>
           </Card.Content>
