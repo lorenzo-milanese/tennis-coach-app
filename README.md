@@ -79,6 +79,7 @@ GitHub Actions does the same without a computer:
 
 - [`update.yml`](.github/workflows/update.yml) publishes an EAS Update on every push to `main`
 - [`build-apk.yml`](.github/workflows/build-apk.yml) starts an APK build on Expo's servers (run it from the Actions tab)
+- [`publish-apk.yml`](.github/workflows/publish-apk.yml) checks the latest Expo APK and publishes it as a GitHub Release ([download link](https://github.com/lorenzo-milanese/tennis-coach-app/releases/latest/download/esercizi-tennis.apk))
 
 Both need the `EXPO_TOKEN` repository secret.
 

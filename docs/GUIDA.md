@@ -56,6 +56,12 @@ Gli aggiornamenti valgono per le modifiche all'app (schermate, testi, logica). S
 
 **APK**: scheda **Actions** → a sinistra *Build the APK* → **Run workflow** → **Run workflow**. La build gira sui server di Expo (piano gratuito: fino a 15 build Android al mese, in coda a bassa priorità, quindi può volerci anche mezz'ora). Quando è pronta la trovi su [expo.dev](https://expo.dev), nel progetto, pagina **Builds**: lì ci sono il link e il QR code per scaricare l'APK.
 
+Poi, sempre da **Actions**, avvia *Publish the APK* → **Run workflow**: controlla che l'APK sia installabile e lo mette tra le Release di GitHub con un link fisso, che porta sempre all'ultima versione e scarica un file che finisce in `.apk`:
+
+https://github.com/lorenzo-milanese/tennis-coach-app/releases/latest/download/esercizi-tennis.apk
+
+È il link da mandare al maestro.
+
 ## 6. Installare l'app sul telefono del maestro
 
 1. Mandagli il link dell'APK (WhatsApp, mail…) oppure fagli inquadrare il QR code.

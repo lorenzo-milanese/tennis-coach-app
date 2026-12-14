@@ -1,0 +1,75 @@
+# Takes the latest finished APK built by Expo (profile "preview"), checks that Android can
+# install it (signature, minimum Android version, CPU types) and publishes it as a GitHub
+# Release, with a fixed link that always points to the newest APK:
+# https://github.com/lorenzo-milanese/tennis-coach-app/releases/latest/download/esercizi-tennis.apk
+# Run it by hand from the Actions tab once "Build the APK" has finished on expo.dev.
+name: Publish the APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: "Expo build ID (leave empty for the latest finished APK)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Find the build
+        id: build
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          if [ -n "$BUILD_ID" ]; then
+            eas build:view "$BUILD_ID" --json > build.json
+          else
+            eas build:list --platform android --build-profile preview --status finished \
+              --limit 1 --json --non-interactive | jq '.[0]' > build.json
+          fi
+          jq '{id, appVersion, appBuildVersion, buildProfile, gitCommitHash, artifacts}' build.json
+          echo "url=$(jq -r '.artifacts.applicationArchiveUrl // .artifacts.buildUrl' build.json)" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r '.appVersion' build.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Download
+        run: curl -fsSL --retry 3 -o esercizi-tennis.apk "${{ steps.build.outputs.url }}"
+
+      - name: Check the APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          ls -l esercizi-tennis.apk
+          file esercizi-tennis.apk
+          unzip -tq esercizi-tennis.apk
+          "$BT/aapt2" dump badging esercizi-tennis.apk | grep -E "^package|sdkVersion|native-code|application-label:"
+          "$BT/apksigner" verify --verbose --print-certs esercizi-tennis.apk
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          cp esercizi-tennis.apk "esercizi-tennis-$VERSION.apk"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" esercizi-tennis.apk "esercizi-tennis-$VERSION.apk" --clobber
+          else
+            gh release create "$tag" esercizi-tennis.apk "esercizi-tennis-$VERSION.apk" \
+              --title "Esercizi Tennis $VERSION" --latest \
+              --notes "Scarica esercizi-tennis.apk dal telefono Android e aprilo per installare l'app."
+          fi
+          echo "Link: https://github.com/${{ github.repository }}/releases/latest/download/esercizi-tennis.apk"
