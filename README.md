@@ -15,7 +15,7 @@ The app UI is in Italian; the code and docs are in English.
 - **Add to a session** straight from a drill's detail screen
 - **Favorites**
 - **Import from the old web app** and **backups** (JSON or portable `.tennis` files including videos) (⋮ → Importa ed esporta dati)
-- **Automatic copies** on the phone: one a day and one before every import or restore (last 14 kept),
+- **Automatic copies** on the phone: one a day and one before every import or restore (last 3 kept),
   restorable from the data screen
 - **Over-the-air updates** with EAS Update, published from GitHub Actions on every push and applied on the next launch
 

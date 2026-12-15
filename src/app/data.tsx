@@ -163,7 +163,7 @@ export default function DataScreen() {
             </Group>
             <GroupFooter>
               {Platform.OS === 'web' ? 'Ultima copia prima dell’importazione.' :
-                'L’app conserva le ultime 14 copie, una al giorno e una prima di ogni importazione o ripristino. Tocca una copia per recuperarla.'}
+                'L’app conserva le ultime 3 copie, una al giorno e una prima di ogni importazione o ripristino. Tocca una copia per recuperarla.'}
             </GroupFooter>
           </>
         )}

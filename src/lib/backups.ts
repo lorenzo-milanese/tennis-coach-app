@@ -12,7 +12,7 @@ import type { AppData } from './types';
  * one a day (the data as it was at the day's first launch) and one before every import or restore.
  * They use the same format as the backups the coach shares, so restoring is just an import.
  */
-const KEEP = 14;
+const KEEP = 3;
 
 export type BackupKind = 'daily' | 'before-import';
 
@@ -83,6 +83,7 @@ export async function autoBackup(data: AppData, kind: BackupKind): Promise<void>
   if (kind === 'daily' && file.exists) {
     try {
       parseImport(await file.text());
+      rotate(file);
       return;
     } catch {
       // Keep damaged copies outside the rotation.
@@ -99,9 +100,13 @@ export async function autoBackup(data: AppData, kind: BackupKind): Promise<void>
     if (temp.exists) temp.delete();
     throw error;
   }
-  // Rotation is best effort. Never delete the copy we just verified.
+  rotate(file);
+}
+
+/** Keep only the newest copies. Best effort, and never deletes the copy just verified. */
+function rotate(keep: File) {
   try {
-    for (const old of files().filter((f) => f.uri !== file.uri).slice(KEEP - 1)) old.delete();
+    for (const old of files().filter((f) => f.uri !== keep.uri).slice(KEEP - 1)) old.delete();
   } catch {
     // Retry on the next backup.
   }
@@ -128,7 +133,7 @@ export async function listBackups(): Promise<BackupInfo[]> {
       // skip
     }
   }
-  return out;
+  return out.slice(0, KEEP);
 }
 
 /** Only consider app-owned clips that existed at launch. Never prune on incomplete reads. */

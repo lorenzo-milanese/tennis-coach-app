@@ -101,12 +101,16 @@ test('keep daily and pre-import copies, detect failed verification and preserve 
   await autoBackup(sampleData(), 'daily');
   assert.deepEqual((await listBackups())[0].data, empty);
   for (let i = 0; i < 16; i++) await autoBackup(sampleData(), 'before-import');
-  assert.equal((await listBackups()).length, 14);
+  assert.equal((await listBackups()).length, 3);
+  // Copies left by the old limit of 14 go away on the next launch, even on a day already backed up.
+  for (let i = 0; i < 10; i++) fs.copyFileSync((await listBackups())[0].uri, root + '/backups/old-' + i + '.json');
+  await autoBackup(sampleData(), 'daily');
+  assert.equal(fs.readdirSync(root + '/backups').filter((name) => name.endsWith('.json')).length, 3);
   await preserveUnreadable();
   assert.ok(fs.readdirSync(root + '/backups').some((name) => name.endsWith('.db')));
   File.prototype.write = () => {};
   await assert.rejects(autoBackup(empty, 'before-import'));
-  assert.equal((await listBackups()).length, 14);
+  assert.equal((await listBackups()).length, 3);
 });
 
 test('portable backup streams multiple clips, remaps paths, handles failure and truncation', async (t) => {
