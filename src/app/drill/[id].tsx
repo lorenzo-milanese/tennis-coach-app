@@ -18,10 +18,11 @@ import {
   GroupHeader,
   NavBar,
   Row,
+  Segmented,
   T,
+  useNavBarHeight,
 } from '@/components/ui';
 import { localVideo } from '@/lib/files';
-import { playersLabel } from '@/lib/constants';
 import { useData } from '@/lib/store';
 import { COURT, usePalette } from '@/lib/theme';
 
@@ -66,6 +67,8 @@ export default function DrillDetail() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const [ask, setAsk] = useState(false);
+  const [variantKey, setVariantKey] = useState('Più facile');
+  const top = useNavBarHeight();
   const d = drill(id);
 
   if (!d)
@@ -84,7 +87,7 @@ export default function DrillDetail() {
     d.harder && ['Più difficile', d.harder],
   ].filter(Boolean) as [string, string][];
 
-  const heroH = insets.top + 250;
+  const variant = variants.find(([k]) => k === variantKey) ?? variants[0];
 
   return (
     <GlassScreen
@@ -113,53 +116,59 @@ export default function DrillDetail() {
         </>
       }
     >
-      <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}>
-        <View style={{ height: heroH, backgroundColor: p.dark ? COURT.dark.outer : COURT.light.outer }}>
-          <View style={{ flex: 1, marginTop: insets.top + 34, marginBottom: 36 }}>
-            <Court scheme={d.scheme} variant="big" />
-          </View>
-        </View>
-        <View style={[styles.sheet, { backgroundColor: p.bg }]}>
-        <View style={styles.head}>
-          <T size={28} weight="bold" style={{ lineHeight: 34 }}>
-            {d.name}
-          </T>
-          <T size={15} color={p.secondary}>
-            {d.stroke} · {d.level}
-          </T>
+      <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={{ paddingTop: top + 6, paddingBottom: insets.bottom + 110 }}>
+        <View style={[styles.court, { backgroundColor: p.dark ? COURT.dark.outer : COURT.light.outer }]}>
+          <Court scheme={d.scheme} variant="big" />
         </View>
 
         <Legend />
 
-        <Group style={{ marginTop: 12 }}>
-          <Row title="Giocatori" value={playersLabel(d.players)} />
-          <Row title="Materiale" value={d.material.join(', ') || '—'} />
-          <Row title="Obiettivo" value={d.goal || '—'} />
-        </Group>
+        <T size={28} weight="bold" style={styles.title}>
+          {d.name}
+        </T>
 
-        <GroupHeader>Come si svolge</GroupHeader>
-        <Group>
-          <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-            <T style={{ lineHeight: 24 }} color={d.description ? p.text : p.secondary}>
-              {d.description || 'Nessuna descrizione.'}
+        <View style={[styles.facts, { backgroundColor: p.card }]}>
+          {(
+            [
+              ['Livello', d.level],
+              ['Giocatori', d.players || '—'],
+              ['Obiettivo', d.goal || '—'],
+            ] as const
+          ).map(([k, v], i) => (
+            <View key={k} style={[styles.fact, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.separator }]}>
+              <T size={13} color={p.secondary}>
+                {k}
+              </T>
+              <T size={16} weight="semibold" numberOfLines={2}>
+                {v}
+              </T>
+            </View>
+          ))}
+        </View>
+
+        <T size={14} color={p.secondary} style={styles.material}>
+          Materiale: {d.material.join(', ') || 'nessuno'}
+        </T>
+
+        <View style={[styles.card, { backgroundColor: p.card }]}>
+          <T style={{ lineHeight: 24 }} color={d.description ? p.text : p.secondary}>
+            {d.description || 'Nessuna descrizione.'}
+          </T>
+        </View>
+
+        {variant && (
+          <View style={{ marginHorizontal: 16, marginTop: 14 }}>
+            {variants.length > 1 ? (
+              <Segmented options={variants.map(([k]) => k)} value={variant[0]} onChange={setVariantKey} />
+            ) : (
+              <T size={14} weight="semibold" color={p.tint} style={{ marginHorizontal: 6 }}>
+                {variant[0]}
+              </T>
+            )}
+            <T style={{ lineHeight: 23, marginHorizontal: 6, marginTop: 10 }} color={p.text}>
+              {variant[1].charAt(0).toUpperCase() + variant[1].slice(1)}
             </T>
           </View>
-        </Group>
-
-        {variants.length > 0 && (
-          <>
-            <GroupHeader>Varianti</GroupHeader>
-            <Group>
-              {variants.map(([k, v]) => (
-                <View key={k} style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 2 }}>
-                  <T size={13} weight="semibold" color={p.tint}>
-                    {k}
-                  </T>
-                  <T style={{ lineHeight: 23 }}>{v}</T>
-                </View>
-              ))}
-            </Group>
-          </>
         )}
 
         {d.video && (
@@ -182,7 +191,6 @@ export default function DrillDetail() {
             )}
           </>
         )}
-        </View>
       </ScrollView>
 
       <AddToSessionDialog drillId={d.id} visible={ask} onDismiss={() => setAsk(false)} />
@@ -191,10 +199,14 @@ export default function DrillDetail() {
 }
 
 const styles = StyleSheet.create({
-  sheet: { marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 20 },
-  head: { paddingHorizontal: 18, paddingBottom: 6, gap: 4 },
+  court: { marginHorizontal: 16, aspectRatio: 2, borderRadius: 22, overflow: 'hidden' },
+  title: { lineHeight: 34, marginHorizontal: 20, marginTop: 18, marginBottom: 14 },
+  facts: { flexDirection: 'row', marginHorizontal: 16, borderRadius: 20, paddingVertical: 12 },
+  fact: { flex: 1, paddingHorizontal: 14, gap: 2 },
+  material: { marginHorizontal: 22, marginTop: 12 },
+  card: { marginHorizontal: 16, marginTop: 12, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14 },
   cta: { position: 'absolute', left: 16, right: 16 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, rowGap: 6, marginHorizontal: 20, marginTop: 8 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, rowGap: 6, marginHorizontal: 20, marginTop: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 22, backgroundColor: '#000' },
 });
