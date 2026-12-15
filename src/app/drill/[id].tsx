@@ -20,12 +20,15 @@ import {
   Row,
   T,
 } from '@/components/ui';
+import { localVideo } from '@/lib/files';
 import { playersLabel } from '@/lib/constants';
 import { useData } from '@/lib/store';
 import { COURT, usePalette } from '@/lib/theme';
 
 function FileVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri);
+  const source = localVideo(uri);
+  const player = useVideoPlayer(source?.uri ?? null);
+  if (!source) return <T>Video non disponibile. Ricollegalo modificando l’esercizio.</T>;
   return <VideoView player={player} style={styles.video} nativeControls contentFit="contain" />;
 }
 

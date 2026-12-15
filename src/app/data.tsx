@@ -4,67 +4,88 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as Updates from 'expo-updates';
-import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
 
 import { Alert, BackButton, Group, GroupFooter, GroupHeader, LargeTitle, NavBar, Row } from '@/components/ui';
 
 import { listBackups, type BackupInfo } from '@/lib/backups';
-import { readText, writeTemp } from '@/lib/files';
+import { applyPlan, exportFile, inspectFile, localPlan, type ImportPlan } from '@/lib/archive';
 import { makeBackup, parseImport } from '@/lib/importExport';
 import { useData, useToast } from '@/lib/store';
-import type { AppData } from '@/lib/types';
 
 export default function DataScreen() {
-  const { data, replaceAll } = useData();
+  const { data, replaceAll, recovery, retry } = useData();
   const toast = useToast();
-  const [pending, setPending] = useState<AppData | null>(null);
+  const [pending, setPending] = useState<ImportPlan | null>(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [copies, setCopies] = useState<BackupInfo[]>([]);
-  const [restoring, setRestoring] = useState<BackupInfo | null>(null);
+  const [source, setSource] = useState('');
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+
+  const run = async (action: () => Promise<void>) => {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Operazione non riuscita.');
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
-    listBackups().then(setCopies, () => setCopies([]));
+    listBackups().then(setCopies, () => setError('Non riesco a leggere le copie automatiche.'));
   }, []);
 
-  const load = (text: string) => {
-    try {
-      setPending(parseImport(text));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'File di dati non riconosciuto.');
-    }
-  };
-
   const fromFile = async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
-    if (res.canceled || !res.assets[0]) return;
     try {
-      load(await readText(res.assets[0].uri));
+      const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      if (res.canceled || !res.assets[0]) return;
+      const uri = res.assets[0].uri;
+      await run(async () => {
+        setSource('');
+        if (Platform.OS === 'web') {
+          const text = await (await fetch(uri)).text();
+          setPending(localPlan(parseImport(text)));
+        } else setPending(await inspectFile(uri));
+      });
     } catch {
-      setError('Non sono riuscito a leggere il file.');
+      setError('Non sono riuscito ad aprire il file.');
     }
   };
 
-  const fromClipboard = async () => {
+  const fromClipboard = () => run(async () => {
     const text = await Clipboard.getStringAsync();
-    if (!text.trim()) {
-      setError('Gli appunti sono vuoti. Copia prima i dati dalla web app.');
-      return;
-    }
-    load(text);
-  };
+    if (!text.trim()) throw new Error('Gli appunti sono vuoti.');
+    setSource('');
+    setPending(localPlan(parseImport(text)));
+  });
 
-  const share = async () => {
-    const day = new Date().toISOString().slice(0, 10);
-    const uri = await writeTemp(`esercizi-tennis-${day}.json`, makeBackup(data));
-    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Salva il backup' });
-    else toast('Condivisione non disponibile su questo dispositivo');
-  };
+  const share = () => run(async () => {
+    if (!await Sharing.isAvailableAsync()) throw new Error('Condivisione non disponibile su questo dispositivo.');
+    const { uri, mimeType } = await exportFile(data);
+    await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Salva il backup' });
+  });
 
-  const copy = async () => {
+  const copy = () => run(async () => {
     await Clipboard.setStringAsync(makeBackup(data));
-    toast('Backup copiato negli appunti');
+    toast('Dati copiati senza i file video');
+  });
+
+  const confirm = () => {
+    if (!pending) return;
+    setPending(null);
+    void run(async () => {
+      await applyPlan(pending, replaceAll);
+      toast(source ? 'Copia ripristinata' : 'Dati importati');
+      if (!recovery && router.canGoBack()) router.back();
+    });
   };
 
   const checkUpdate = async () => {
@@ -87,9 +108,18 @@ export default function DataScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <NavBar left={<BackButton label="Esercizi" onPress={() => router.back()} />} />
+      <NavBar left={!recovery && <BackButton label="Esercizi" onPress={() => router.back()} />} />
       <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
-        <LargeTitle>Dati</LargeTitle>
+        <LargeTitle>{recovery ? 'Recupero dati' : 'Dati'}</LargeTitle>
+        {recovery && (
+          <>
+            <GroupFooter>
+              Non riesco a leggere l’archivio. Le modifiche sono bloccate per proteggere i dati.
+              Riprova prima di sostituirli con un backup.
+            </GroupFooter>
+            <Group><Row title="Riprova a leggere i dati" tint onPress={retry} /></Group>
+          </>
+        )}
 
         <GroupHeader>Importa</GroupHeader>
         <Group inset={54}>
@@ -101,14 +131,18 @@ export default function DataScreen() {
           file oppure incolla il testo copiato. I dati importati sostituiscono quelli presenti in questa app.
         </GroupFooter>
 
-        <GroupHeader>Backup</GroupHeader>
-        <Group inset={54}>
-          <Row icon="copy-outline" title="Copia negli appunti" tint onPress={copy} />
-          <Row icon="share-outline" title="Condividi…" tint onPress={share} />
-        </Group>
-        <GroupFooter>
-          {`${data.drills.length} esercizi e ${data.sessions.length} sessioni, salvati solo su questo telefono. Ogni tanto salva un backup fuori dal telefono (per esempio mandandolo a te stesso su WhatsApp o in Drive): se cambi o perdi il telefono lo reimporti da qui.`}
-        </GroupFooter>
+        {!recovery && (
+          <>
+            <GroupHeader>Backup</GroupHeader>
+            <Group inset={54}>
+              <Row icon="copy-outline" title="Copia dati senza video" tint onPress={copy} />
+              <Row icon="share-outline" title="Condividi…" tint onPress={share} />
+            </Group>
+            <GroupFooter>
+              {`${data.drills.length} esercizi e ${data.sessions.length} sessioni. Condividi il backup per conservarlo fuori dal telefono. Se ci sono video locali, il file .tennis li include. Gli appunti contengono solo dati e riferimenti ai video.`}
+            </GroupFooter>
+          </>
+        )}
 
         {copies.length > 0 && (
           <>
@@ -120,13 +154,16 @@ export default function DataScreen() {
                   icon={c.kind === 'daily' ? 'time-outline' : 'arrow-undo-outline'}
                   title={copyTitle(c)}
                   value={`${c.data.drills.length} es. · ${c.data.sessions.length} sess.`}
-                  onPress={() => setRestoring(c)}
+                  onPress={() => {
+                    setSource(copyTitle(c));
+                    setPending(localPlan(c.data));
+                  }}
                 />
               ))}
             </Group>
             <GroupFooter>
-              Ogni giorno, alla prima apertura, l’app salva da sola una copia dei dati su questo telefono, e ne salva una anche prima di ogni
-              importazione o ripristino. Tiene le ultime 14. Tocca una copia per tornare a quei dati.
+              {Platform.OS === 'web' ? 'Ultima copia prima dell’importazione.' :
+                'L’app conserva le ultime 14 copie, una al giorno e una prima di ogni importazione o ripristino. Tocca una copia per recuperarla.'}
             </GroupFooter>
           </>
         )}
@@ -139,47 +176,30 @@ export default function DataScreen() {
         <GroupFooter>L’app scarica da sola le novità quando si apre e le usa dall’apertura successiva.</GroupFooter>
       </ScrollView>
 
+      <Modal visible={busy} transparent animationType="none" onRequestClose={() => {}}>
+        <View style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color="white" />
+        </View>
+      </Modal>
       <Alert
         visible={!!pending}
-        title="Importare i dati?"
-        message={`Trovati ${pending?.drills.length} esercizi, ${pending?.sessions.length} sessioni e ${pending?.favorites.length} preferiti. Sostituiranno i ${data.drills.length} esercizi e le ${data.sessions.length} sessioni presenti ora.`}
+        title={source ? 'Ripristinare questa copia?' : 'Importare i dati?'}
+        message={[
+          source,
+          `${pending?.data.drills.length} esercizi, ${pending?.data.sessions.length} sessioni e ${pending?.data.favorites.length} preferiti.`,
+          pending?.missing ? `Video mancanti: ${pending.missing}. Verranno importati gli esercizi senza questi video.` : '',
+          recovery ? 'Sostituirai l’archivio illeggibile. Prima verrà salvata una copia tecnica per il recupero manuale.' :
+            `Sostituirai i dati attuali (${data.drills.length} esercizi e ${data.sessions.length} sessioni) dopo una copia di sicurezza.`,
+        ].filter(Boolean).join('\n\n')}
         onDismiss={() => setPending(null)}
         actions={[
           { label: 'Annulla', onPress: () => setPending(null) },
-          {
-            label: 'Importa',
-            bold: true,
-            onPress: () => {
-              if (pending) replaceAll(pending);
-              setPending(null);
-              toast('Dati importati');
-              router.back();
-            },
-          },
-        ]}
-      />
-      <Alert
-        visible={!!restoring}
-        title="Ripristinare questa copia?"
-        message={`${restoring ? copyTitle(restoring) : ''}: ${restoring?.data.drills.length} esercizi e ${restoring?.data.sessions.length} sessioni. Sostituiranno i dati presenti ora, di cui l’app salva prima una copia.`}
-        onDismiss={() => setRestoring(null)}
-        actions={[
-          { label: 'Annulla', onPress: () => setRestoring(null) },
-          {
-            label: 'Ripristina',
-            bold: true,
-            onPress: () => {
-              if (restoring) replaceAll(restoring.data);
-              setRestoring(null);
-              toast('Copia ripristinata');
-              router.back();
-            },
-          },
+          { label: source ? 'Ripristina' : 'Importa', bold: true, onPress: confirm },
         ]}
       />
       <Alert
         visible={!!error}
-        title="Importazione non riuscita"
+        title="Operazione non riuscita"
         message={error}
         onDismiss={() => setError('')}
         actions={[{ label: 'OK', bold: true, onPress: () => setError('') }]}

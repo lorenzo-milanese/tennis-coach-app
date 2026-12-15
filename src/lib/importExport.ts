@@ -178,24 +178,93 @@ function fromPwaStorage(o: Record<string, unknown>): AppData {
   return finish(drills, sessions, o.f);
 }
 
+function record(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === 'object' && !Array.isArray(x);
+}
+
+function check(ok: unknown): asserts ok {
+  if (!ok) throw new Error('Dati incompleti o non validi. Nessun dato è stato sostituito.');
+}
+
+const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
+
+function validScheme(x: unknown) {
+  return record(x) && Object.entries(x).every(([key, values]) =>
+    ['p', 'c', 'k', 'm', 'b', 'z'].includes(key) && Array.isArray(values) &&
+    cleanTuples(values, ['p', 'c', 'k'].includes(key) ? 2 : 4).length === values.length);
+}
+
+/** Refuse partial restores. In particular, never turn a broken archive into an empty one. */
+export function validateData(value: unknown): AppData {
+  check(record(value));
+  const { drills, sessions, favorites } = value;
+  check(Array.isArray(drills) && Array.isArray(sessions) && strings(favorites));
+  const ids = new Set<string>();
+  for (const d of drills) {
+    check(record(d) && str(d.id) && str(d.name) && !ids.has(str(d.id)));
+    check(str(d.stroke) && str(d.players) && LEVELS.includes(d.level as Level));
+    check(strings(d.material) && strings([d.goal, d.description, d.easier, d.harder]) && validScheme(d.scheme));
+    const v = d.video;
+    check(v === null || (record(v) && (
+      (v.kind === 'file' && str(v.uri) && typeof v.name === 'string') ||
+      (v.kind === 'link' && str(v.url))
+    )));
+    ids.add(str(d.id));
+  }
+  const sessionIds = new Set<string>();
+  for (const s of sessions) {
+    check(record(s) && str(s.id) && !sessionIds.has(str(s.id)) && str(s.name) && typeof s.note === 'string');
+    check(strings(s.items) && s.items.every((id) => ids.has(id)));
+    sessionIds.add(str(s.id));
+  }
+  check(favorites.every((id) => ids.has(id)) && new Set(favorites).size === favorites.length);
+  return cleanAppData(value);
+}
+
+function validPwaDrill(x: unknown) {
+  return record(x) && !!str(x.id) && !!str(x.n) && (x.s == null || validScheme(x.s));
+}
+
+function validItems(x: unknown) {
+  return Array.isArray(x) && x.every((item) => str(item) || (record(item) && str(item.id)));
+}
+
 /** Reads JSON exported from the web app, or a backup of this app. */
 export function parseImport(text: string): AppData {
-  let o: unknown;
+  let r: unknown;
   try {
-    o = JSON.parse(text.trim().replace(/^﻿/, ''));
+    r = JSON.parse(text.trim());
   } catch {
     throw new Error('Il testo non è un file di dati valido. Controlla di aver copiato tutto.');
   }
-  if (!o || typeof o !== 'object') throw new Error('File di dati non riconosciuto.');
-  const r = o as Record<string, unknown>;
-
-  if (r.format === BACKUP_FORMAT && r.data && typeof r.data === 'object') return cleanAppData(r.data);
-  if (r.format === PWA_FORMAT && Array.isArray(r.drills)) {
-    const drills = (r.drills as PwaDrill[]).filter((d) => d && d.id && d.n).map(fromPwaDrill);
-    return finish(drills, r.sessions as PwaSession[], r.favorites);
+  check(record(r));
+  if (r.format === BACKUP_FORMAT) {
+    if (r.version !== 1) throw new Error('Versione del backup non supportata.');
+    return validateData(r.data);
   }
-  if ('u' in r || 'S' in r || 'f' in r || 'x' in r) return fromPwaStorage(r);
-
+  if (r.format === PWA_FORMAT) {
+    check(Array.isArray(r.drills) && r.drills.every(validPwaDrill));
+    check(new Set(r.drills.map((d) => str(d.id))).size === r.drills.length);
+    check(r.sessions === undefined || (Array.isArray(r.sessions) &&
+      r.sessions.every((s) => record(s) && validItems(s.items))));
+    check(r.favorites === undefined || strings(r.favorites));
+    const sessions = r.sessions as PwaSession[] | undefined;
+    const data = finish(r.drills.map(fromPwaDrill), sessions, r.favorites);
+    check(data.sessions.every((s, i) => s.items.length === sessions?.[i].items?.length));
+    check(!r.favorites || data.favorites.length === r.favorites.length);
+    return validateData(data);
+  }
+  // The unversioned web save needs more evidence than a single generic key.
+  const keys = ['u', 'S', 'f', 'x'].filter((key) => key in r);
+  const hasWebLists = ('u' in r || 'S' in r) && keys.length >= 2;
+  const hasCustomDrills = Array.isArray(r.u) && r.u.length > 0;
+  if (!('format' in r) && (hasWebLists || hasCustomDrills)) {
+    check(r.u === undefined || (Array.isArray(r.u) && r.u.every(validPwaDrill)));
+    check(r.S === undefined || (Array.isArray(r.S) && r.S.every(validItems)));
+    check(r.f === undefined || strings(r.f));
+    check(r.x === undefined || strings(r.x));
+    return validateData(fromPwaStorage(r));
+  }
   throw new Error('File di dati non riconosciuto.');
 }
 

@@ -4,7 +4,7 @@ Passi per Lorenzo, dal Mac. Il README descrive il progetto; qui c'è il percorso
 
 ## 1. Primo avvio sul Mac
 
-Serve Node.js 22 o più recente (da [nodejs.org](https://nodejs.org), versione LTS).
+Serve Node.js 22.13 o più recente (da [nodejs.org](https://nodejs.org), versione LTS).
 
 ```sh
 git clone https://github.com/lorenzo-milanese/tennis-coach-app.git
@@ -88,10 +88,15 @@ In **⋮ → Importa ed esporta dati → Copie automatiche** ci sono le copie ch
 
 Le copie automatiche restano sul telefono: se il telefono si perde o si disinstalla l'app, spariscono. Per questo ogni tanto conviene **Condividi…** nella sezione Backup e mandarsi il file (WhatsApp, Drive, mail).
 
+Con **Condividi…** ottieni un file JSON se non hai filmati locali oppure un file `.tennis` con i filmati inclusi. Per ripristinarlo seleziona **Scegli un file** sul telefono. I vecchi backup JSON e gli appunti contengono solo riferimenti ai video. Se mancano dei filmati, l’app ti avvisa prima della conferma.
+
+Se compare **Recupero dati**, prova prima **Riprova a leggere i dati**. Finché l’archivio non è leggibile le modifiche sono bloccate. Se scegli di sostituirlo, l’app conserva una copia tecnica nella cartella interna `backups` per il recupero manuale. Se la copia non riesce, il ripristino si interrompe. Se compare l’avviso rosso di modifiche non salvate, toccalo per riprovare prima di chiudere l’app.
+
 ## Comandi utili
 
 ```sh
 npx expo start        # avvia l'app in sviluppo
 npm run typecheck     # controllo dei tipi
+npm test              # test automatici in locale
 npm run update:preview # pubblica un aggiornamento sull'app del maestro
 ```

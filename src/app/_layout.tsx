@@ -7,16 +7,19 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, useColorScheme, View } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Toast } from '@/components/ui';
 import { DataProvider, ToastCtx, useData } from '@/lib/store';
 import { darkTheme, lightTheme, usePalette } from '@/lib/theme';
 
+import DataScreen from './data';
+
 function Root() {
-  const { ready } = useData();
+  const { ready, recovery, saveFailed, retry } = useData();
+  const insets = useSafeAreaInsets();
   const p = usePalette();
   if (!ready)
     return (
@@ -24,18 +27,27 @@ function Root() {
         <ActivityIndicator color={p.tint} />
       </View>
     );
+  if (recovery) return <View style={{ flex: 1, backgroundColor: p.bg }}><DataScreen /></View>;
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: 'ios_from_right',
-        contentStyle: { backgroundColor: p.bg },
-      }}
-    >
-      <Stack.Screen name="index" />
-      <Stack.Screen name="drill/edit" options={{ animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="session/pick" options={{ animation: 'slide_from_bottom' }} />
-    </Stack>
+    <>
+      {saveFailed && (
+        <Pressable onPress={retry} accessibilityRole="button"
+          style={{ paddingTop: insets.top + 10, paddingBottom: 10, backgroundColor: '#962C20' }}>
+          <Text style={{ color: 'white', textAlign: 'center' }}>Modifiche non salvate. Tocca per riprovare.</Text>
+        </Pressable>
+      )}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'ios_from_right',
+          contentStyle: { backgroundColor: p.bg },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="drill/edit" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="session/pick" options={{ animation: 'slide_from_bottom' }} />
+      </Stack>
+    </>
   );
 }
 

@@ -22,7 +22,7 @@ import {
   T,
 } from '@/components/ui';
 import { LEVELS, MATERIALS, newId, PLAYERS, STROKES } from '@/lib/constants';
-import { keepVideo, removeFile } from '@/lib/files';
+import { keepVideo } from '@/lib/files';
 import { useData, useToast } from '@/lib/store';
 import { usePalette } from '@/lib/theme';
 import type { Drill, Level, Scheme, Video } from '@/lib/types';
@@ -102,18 +102,15 @@ export default function EditDrill() {
       video,
       scheme: Object.keys(scheme).length ? scheme : { p: [[60, 208]] },
     };
-    // if the video was removed or replaced, delete the old copy
-    if (editing?.video?.kind === 'file' && (video?.kind !== 'file' || video.uri !== editing.video.uri)) removeFile(editing.video.uri);
     saveDrill(d);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    toast(editing ? 'Modifiche salvate' : 'Esercizio aggiunto');
+    toast(editing ? 'Esercizio aggiornato' : 'Esercizio aggiunto');
     if (editing) router.back();
     else router.replace(`/drill/${d.id}`);
   };
 
   const remove = () => {
     if (!editing) return;
-    if (editing.video?.kind === 'file') removeFile(editing.video.uri);
     deleteDrill(editing.id);
     setConfirmDelete(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});

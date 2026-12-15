@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-import { cleanAppData } from './importExport';
+import { validateData } from './importExport';
 import type { AppData, Drill } from './types';
 
 /**
@@ -74,6 +74,7 @@ async function open(): Promise<SQLiteDatabase> {
   const db = await openDatabaseAsync(DB_NAME);
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  if (row && row.user_version > MIGRATIONS.length) throw new Error('Database più recente di questa app.');
   for (let v = row?.user_version ?? 0; v < MIGRATIONS.length; v++) {
     await db.withExclusiveTransactionAsync(async (tx) => {
       await tx.execAsync(MIGRATIONS[v]);
@@ -92,20 +93,19 @@ type DrillRow = Omit<Drill, 'material' | 'video' | 'scheme'> & {
 type SessionRow = { id: string; name: string; note: string };
 type ItemRow = { session_id: string; drill_id: string };
 
-function json<T>(text: string | null, fallback: T): T {
-  if (!text) return fallback;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 /** Returns the saved data, or null on the very first launch (the app then shows the sample drills). */
 export async function loadData(): Promise<AppData | null> {
   const db = await database();
   const init = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'initialized'");
-  if (!init) return migrateFromAsyncStorage();
+  if (init && init.value !== '1') throw new Error('Database incompleto');
+  if (!init) {
+    const existing = await db.getFirstAsync(
+      `SELECT 1 FROM drills UNION ALL SELECT 1 FROM sessions UNION ALL SELECT 1 FROM meta
+       UNION ALL SELECT 1 FROM favorites UNION ALL SELECT 1 FROM session_items LIMIT 1`,
+    );
+    if (existing) throw new Error('Database incompleto');
+    return migrateFromAsyncStorage();
+  }
 
   const drills = await db.getAllAsync<DrillRow>('SELECT * FROM drills ORDER BY position');
   const sessions = await db.getAllAsync<SessionRow>('SELECT id, name, note FROM sessions ORDER BY position');
@@ -113,15 +113,20 @@ export async function loadData(): Promise<AppData | null> {
   const favorites = await db.getAllAsync<{ drill_id: string }>('SELECT drill_id FROM favorites ORDER BY position');
 
   const bySession = new Map<string, string[]>();
-  items.forEach((it) => bySession.set(it.session_id, [...(bySession.get(it.session_id) ?? []), it.drill_id]));
+  for (const s of sessions) bySession.set(s.id, []);
+  for (const it of items) {
+    const list = bySession.get(it.session_id);
+    if (!list) throw new Error('Sessione mancante');
+    list.push(it.drill_id);
+  }
 
   // run through the same checks as an import, so a damaged row can never crash the app
-  return cleanAppData({
+  return validateData({
     drills: drills.map((r) => ({
       ...r,
-      material: json<string[]>(r.material, []),
-      video: json<Drill['video']>(r.video, null),
-      scheme: json<Drill['scheme']>(r.scheme, {}),
+      material: JSON.parse(r.material),
+      video: r.video === null ? null : JSON.parse(r.video),
+      scheme: JSON.parse(r.scheme),
     })),
     sessions: sessions.map((s) => ({ ...s, items: bySession.get(s.id) ?? [] })),
     favorites: favorites.map((f) => f.drill_id),
@@ -131,53 +136,73 @@ export async function loadData(): Promise<AppData | null> {
 /** One-time move of the data that versions up to 1.2.0 saved in AsyncStorage. */
 async function migrateFromAsyncStorage(): Promise<AppData | null> {
   const raw = await AsyncStorage.getItem(LEGACY_KEY);
-  if (!raw) return null;
-  const parsed = json<unknown>(raw, null);
-  if (!parsed) return null;
-  const data = cleanAppData(parsed);
+  if (raw === null) return null;
+  const data = validateData(JSON.parse(raw));
   await saveData(data);
-  await setMeta('migrated_from', 'async-storage');
   return data;
 }
 
-async function setMeta(key: string, value: string) {
+/** Preserve the unreadable source before an explicitly requested recovery. */
+export async function recoverySource() {
   const db = await database();
-  await db.runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value);
+  return { database: await db.serializeAsync(), legacy: await AsyncStorage.getItem(LEGACY_KEY) };
 }
 
-/** Replaces everything saved with `data`, in a single transaction. */
-export async function saveData(data: AppData): Promise<void> {
+function changes<T extends { id: string }>(before: T[], after: T[]) {
+  const ids = new Set(after.map((row) => row.id));
+  return {
+    removed: before.filter((row) => !ids.has(row.id)),
+    changed: Array.from(after.entries()).filter(([index, row]) => before[index] !== row),
+  };
+}
+
+/** The baseline must be the last committed immutable state, never a pending save. */
+export async function saveData(data: AppData, previous?: AppData): Promise<void> {
   const db = await database();
-  const ids = new Set(data.drills.map((d) => d.id));
-
+  const drills = changes(previous?.drills ?? [], data.drills);
+  const sessions = changes(previous?.sessions ?? [], data.sessions);
+  const oldSessions = new Map(previous?.sessions.map((s) => [s.id, s]));
   await db.withExclusiveTransactionAsync(async (tx) => {
-    await tx.execAsync('DELETE FROM session_items; DELETE FROM favorites; DELETE FROM sessions; DELETE FROM drills;');
-
-    const drill = await tx.prepareAsync(
-      `INSERT OR REPLACE INTO drills
-        (id, position, name, stroke, level, players, material, goal, description, easier, harder, video, scheme)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-    const session = await tx.prepareAsync('INSERT OR REPLACE INTO sessions (id, position, name, note) VALUES (?, ?, ?, ?)');
-    const item = await tx.prepareAsync('INSERT INTO session_items (session_id, position, drill_id) VALUES (?, ?, ?)');
-    const favorite = await tx.prepareAsync('INSERT OR IGNORE INTO favorites (drill_id, position) VALUES (?, ?)');
-    try {
-      for (const [i, d] of data.drills.entries())
-        await drill.executeAsync(
-          d.id, i, d.name, d.stroke, d.level, d.players, JSON.stringify(d.material), d.goal,
-          d.description, d.easier, d.harder, d.video ? JSON.stringify(d.video) : null, JSON.stringify(d.scheme),
-        );
-      for (const [i, s] of data.sessions.entries()) {
-        await session.executeAsync(s.id, i, s.name, s.note);
-        // links to drills that no longer exist are skipped instead of failing the whole save
-        for (const [j, id] of s.items.filter((x) => ids.has(x)).entries()) await item.executeAsync(s.id, j, id);
-      }
-      for (const [i, id] of data.favorites.filter((x) => ids.has(x)).entries()) await favorite.executeAsync(id, i);
-    } finally {
-      await Promise.all([drill, session, item, favorite].map((st) => st.finalizeAsync()));
+    if (!previous) {
+      await tx.execAsync('DELETE FROM session_items; DELETE FROM favorites; DELETE FROM sessions; DELETE FROM drills;');
     }
-
-    await tx.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('initialized', '1')");
+    if (previous && previous.favorites !== data.favorites) await tx.execAsync('DELETE FROM favorites');
+    for (const s of sessions.removed) {
+      await tx.runAsync('DELETE FROM session_items WHERE session_id = ?', s.id);
+      await tx.runAsync('DELETE FROM sessions WHERE id = ?', s.id);
+    }
+    for (const [i, d] of drills.changed) {
+      // REPLACE would delete the existing row and cascade into sessions and favorites.
+      await tx.runAsync(
+        `INSERT INTO drills
+          (id, position, name, stroke, level, players, material, goal, description, easier, harder, video, scheme)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET position=excluded.position, name=excluded.name, stroke=excluded.stroke,
+          level=excluded.level, players=excluded.players, material=excluded.material, goal=excluded.goal,
+          description=excluded.description, easier=excluded.easier, harder=excluded.harder,
+          video=excluded.video, scheme=excluded.scheme`,
+        d.id, i, d.name, d.stroke, d.level, d.players, JSON.stringify(d.material), d.goal,
+        d.description, d.easier, d.harder, d.video ? JSON.stringify(d.video) : null, JSON.stringify(d.scheme),
+      );
+    }
+    for (const [i, s] of sessions.changed) {
+      await tx.runAsync(
+        `INSERT INTO sessions (id, position, name, note) VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET position=excluded.position, name=excluded.name, note=excluded.note`,
+        s.id, i, s.name, s.note,
+      );
+      const old = oldSessions.get(s.id);
+      if (old?.items === s.items) continue;
+      if (old) await tx.runAsync('DELETE FROM session_items WHERE session_id = ?', s.id);
+      for (const [j, id] of s.items.entries())
+        await tx.runAsync('INSERT INTO session_items (session_id, position, drill_id) VALUES (?, ?, ?)', s.id, j, id);
+    }
+    for (const d of drills.removed) await tx.runAsync('DELETE FROM drills WHERE id = ?', d.id);
+    if (previous?.favorites !== data.favorites) {
+      for (const [i, id] of data.favorites.entries())
+        await tx.runAsync('INSERT INTO favorites (drill_id, position) VALUES (?, ?)', id, i);
+    }
+    if (!previous) await tx.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('initialized', '1')");
     await tx.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('saved_at', ?)", new Date().toISOString());
   });
 }

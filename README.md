@@ -14,18 +14,25 @@ The app UI is in Italian; the code and docs are in English.
   the order they are tapped, reorder, rename, copy the list to the clipboard
 - **Add to a session** straight from a drill's detail screen
 - **Favorites**
-- **Import from the old web app** and JSON **backups** (⋮ → Importa ed esporta dati)
+- **Import from the old web app** and **backups** (JSON or portable `.tennis` files including videos) (⋮ → Importa ed esporta dati)
 - **Automatic copies** on the phone: one a day and one before every import or restore (last 14 kept),
   restorable from the data screen
 - **Over-the-air updates** with EAS Update, published from GitHub Actions on every push and applied on the next launch
 
 All data is stored on the phone, so the app works offline on court, in a SQLite database
 (`tennis-coach.db`, tables `drills`, `sessions`, `session_items`, `favorites`, `meta`; schema versioned
-with `PRAGMA user_version`). Each save writes the whole state in one transaction, shortly after a change
+with `PRAGMA user_version`). Edits update changed rows and affected lists in a single transaction shortly after a change
 and right away when the app goes to the background. Data saved by versions up to 1.2.0 in AsyncStorage
 is moved over automatically on first launch. Storage goes through [`src/lib/storage.ts`](src/lib/storage.ts)
 only (`loadData` / `saveData`), so an online database can replace it later; the web preview uses
 `storage.web.ts` (AsyncStorage). Automatic copies live in [`src/lib/backups.ts`](src/lib/backups.ts).
+
+If a read fails, editing stays locked until a successful retry or explicit recovery.
+Imports wait for pending writes and a verified local copy before replacing data. Recovery
+preserves the unreadable source separately for manual inspection. The web preview keeps
+one pre-import copy. On mobile, shared files with videos use a TC01 header and stream
+the media in chunks. Clipboard and automatic JSON copies refer to local files. Clips
+are retained while referenced by the current data or a local backup.
 
 ## Tech stack
 
@@ -61,6 +68,7 @@ npm install
 npx expo start        # then scan the QR code with Expo Go, or press "a" for the Android emulator
 npm run lint
 npm run typecheck
+npm test              # Node 22.13+ with node:sqlite, no emulator required
 ```
 
 Release APK (built on Expo's servers, free plan):
