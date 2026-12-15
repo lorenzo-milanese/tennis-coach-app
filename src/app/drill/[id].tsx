@@ -135,11 +135,19 @@ export default function DrillDetail() {
               ['Obiettivo', d.goal || '—'],
             ] as const
           ).map(([k, v], i) => (
-            <View key={k} style={[styles.fact, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.separator }]}>
+            <View
+              key={k}
+              style={[
+                styles.fact,
+                // Level and players take only the room they need; the goal gets the rest and wraps between words.
+                i < 2 ? { flexShrink: 0 } : { flex: 1 },
+                i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.separator },
+              ]}
+            >
               <T size={13} color={p.secondary}>
                 {k}
               </T>
-              <T size={16} weight="semibold" numberOfLines={2}>
+              <T size={16} weight="semibold">
                 {v}
               </T>
             </View>
@@ -202,7 +210,7 @@ const styles = StyleSheet.create({
   court: { marginHorizontal: 16, aspectRatio: 2, borderRadius: 22, overflow: 'hidden' },
   title: { lineHeight: 34, marginHorizontal: 20, marginTop: 18, marginBottom: 14 },
   facts: { flexDirection: 'row', marginHorizontal: 16, borderRadius: 20, paddingVertical: 12 },
-  fact: { flex: 1, paddingHorizontal: 14, gap: 2 },
+  fact: { paddingHorizontal: 14, gap: 2 },
   material: { marginHorizontal: 22, marginTop: 12 },
   card: { marginHorizontal: 16, marginTop: 12, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14 },
   cta: { position: 'absolute', left: 16, right: 16 },
