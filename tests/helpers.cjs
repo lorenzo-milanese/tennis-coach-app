@@ -47,7 +47,7 @@ function storage(t, legacy = null) {
   return { sql, ...load('./storage') };
 }
 
-function filesystem(t) {
+function filesystem(t, readImportUndo = async () => undefined) {
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tennis-test-'));
   t.after(() => fs.rmSync(root, { force: true, recursive: true }));
   class Entry {
@@ -86,7 +86,7 @@ function filesystem(t) {
     'expo-file-system': { File, Directory, Paths: { document: root, cache: root }, FileMode: { ReadOnly: 'r', WriteOnly: 'w' } },
     'react-native': { Platform: { OS: 'android' } },
     '@react-native-async-storage/async-storage': {},
-    './storage': { recoverySource: async () => ({ database: new Uint8Array([1, 2]), legacy: 'broken' }) },
+    './storage': { readImportUndo, recoverySource: async () => ({ database: new Uint8Array([1, 2]), legacy: 'broken' }) },
   });
   return { root, load, File };
 }

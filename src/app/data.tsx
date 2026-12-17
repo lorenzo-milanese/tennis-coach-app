@@ -9,7 +9,8 @@ import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-nati
 
 import { Alert, BackButton, Group, GroupFooter, GroupHeader, LargeTitle, NavBar, Row } from '@/components/ui';
 
-import { listBackups, type BackupInfo } from '@/lib/backups';
+import { lastImportCopy } from '@/lib/backups';
+import type { AppData } from '@/lib/types';
 import { applyPlan, exportFile, inspectFile, localPlan, type ImportPlan } from '@/lib/archive';
 import { makeBackup, parseImport } from '@/lib/importExport';
 import { useData, useToast } from '@/lib/store';
@@ -17,11 +18,10 @@ import { useData, useToast } from '@/lib/store';
 export default function DataScreen() {
   const { data, replaceAll, recovery, retry } = useData();
   const toast = useToast();
-  const [pending, setPending] = useState<ImportPlan | null>(null);
+  const [pending, setPending] = useState<(ImportPlan & { undo?: boolean }) | null>(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
-  const [copies, setCopies] = useState<BackupInfo[]>([]);
-  const [source, setSource] = useState('');
+  const [undoCopy, setUndoCopy] = useState<AppData | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
 
@@ -40,8 +40,13 @@ export default function DataScreen() {
   };
 
   useEffect(() => {
-    listBackups().then(setCopies, () => setError('Non riesco a leggere le copie automatiche.'));
-  }, []);
+    let active = true;
+    lastImportCopy().then(
+      (copy) => { if (active) setUndoCopy(copy); },
+      () => { if (active && !recovery) setError('Non riesco a leggere la copia precedente all’importazione.'); },
+    );
+    return () => { active = false; };
+  }, [data, recovery]);
 
   const fromFile = async () => {
     try {
@@ -49,7 +54,6 @@ export default function DataScreen() {
       if (res.canceled || !res.assets[0]) return;
       const uri = res.assets[0].uri;
       await run(async () => {
-        setSource('');
         if (Platform.OS === 'web') {
           const text = await (await fetch(uri)).text();
           setPending(localPlan(parseImport(text)));
@@ -63,7 +67,6 @@ export default function DataScreen() {
   const fromClipboard = () => run(async () => {
     const text = await Clipboard.getStringAsync();
     if (!text.trim()) throw new Error('Gli appunti sono vuoti.');
-    setSource('');
     setPending(localPlan(parseImport(text)));
   });
 
@@ -82,8 +85,9 @@ export default function DataScreen() {
     if (!pending) return;
     setPending(null);
     void run(async () => {
-      await applyPlan(pending, replaceAll);
-      toast(source ? 'Copia ripristinata' : 'Dati importati');
+      await applyPlan(pending, (next) => replaceAll(next, pending.undo ? 'undo' : 'import'));
+      setUndoCopy(null);
+      toast(pending.undo ? 'Importazione annullata' : 'Dati importati');
       if (!recovery && router.canGoBack()) router.back();
     });
   };
@@ -121,19 +125,18 @@ export default function DataScreen() {
           </>
         )}
 
-        <GroupHeader>Importa</GroupHeader>
+        <GroupHeader>Importa dati</GroupHeader>
         <Group inset={54}>
           <Row icon="clipboard-outline" title="Incolla dagli appunti" tint onPress={fromClipboard} />
           <Row icon="document-outline" title="Scegli un file" tint onPress={fromFile} />
         </Group>
         <GroupFooter>
-          Dalla web app o da un backup. Nella web app tocca “Esporta dati per la nuova app” in fondo alla lista degli esercizi, poi qui scegli il
-          file oppure incolla il testo copiato. I dati importati sostituiscono quelli presenti in questa app.
+          Scegli un backup o incolla i dati della vecchia web app. L’importazione sostituisce i dati attuali.
         </GroupFooter>
 
         {!recovery && (
           <>
-            <GroupHeader>Backup</GroupHeader>
+            <GroupHeader>Esporta dati</GroupHeader>
             <Group inset={54}>
               <Row icon="copy-outline" title="Copia dati senza video" tint onPress={copy} />
               <Row icon="share-outline" title="Condividi…" tint onPress={share} />
@@ -144,28 +147,15 @@ export default function DataScreen() {
           </>
         )}
 
-        {copies.length > 0 && (
-          <>
-            <GroupHeader>Copie automatiche</GroupHeader>
-            <Group inset={54}>
-              {copies.map((c) => (
-                <Row
-                  key={c.uri}
-                  icon={c.kind === 'daily' ? 'time-outline' : 'arrow-undo-outline'}
-                  title={copyTitle(c)}
-                  value={`${c.data.drills.length} es. · ${c.data.sessions.length} sess.`}
-                  onPress={() => {
-                    setSource(copyTitle(c));
-                    setPending(localPlan(c.data));
-                  }}
-                />
-              ))}
-            </Group>
-            <GroupFooter>
-              {Platform.OS === 'web' ? 'Ultima copia prima dell’importazione.' :
-                'L’app conserva le ultime 3 copie, una al giorno e una prima di ogni importazione o ripristino. Tocca una copia per recuperarla.'}
-            </GroupFooter>
-          </>
+        {undoCopy && (
+          <Group style={{ marginTop: 24 }}>
+            <Row
+              icon="arrow-undo-outline"
+              title="Annulla ultima importazione"
+              tint
+              onPress={() => setPending({ ...localPlan(undoCopy), undo: true })}
+            />
+          </Group>
         )}
 
         <GroupHeader>Aggiornamenti</GroupHeader>
@@ -181,22 +171,24 @@ export default function DataScreen() {
           <ActivityIndicator size="large" color="white" />
         </View>
       </Modal>
-      <Alert
-        visible={!!pending}
-        title={source ? 'Ripristinare questa copia?' : 'Importare i dati?'}
-        message={[
-          source,
-          `${pending?.data.drills.length} esercizi, ${pending?.data.sessions.length} sessioni e ${pending?.data.favorites.length} preferiti.`,
-          pending?.missing ? `Video mancanti: ${pending.missing}. Verranno importati gli esercizi senza questi video.` : '',
-          recovery ? 'Sostituirai l’archivio illeggibile. Prima verrà salvata una copia tecnica per il recupero manuale.' :
-            `Sostituirai i dati attuali (${data.drills.length} esercizi e ${data.sessions.length} sessioni) dopo una copia di sicurezza.`,
-        ].filter(Boolean).join('\n\n')}
-        onDismiss={() => setPending(null)}
-        actions={[
-          { label: 'Annulla', onPress: () => setPending(null) },
-          { label: source ? 'Ripristina' : 'Importa', bold: true, onPress: confirm },
-        ]}
-      />
+      {pending && (
+        <Alert
+          visible
+          title={pending.undo ? 'Annullare l’ultima importazione?' : 'Importare i dati?'}
+          message={[
+            `${pending.data.drills.length} esercizi, ${pending.data.sessions.length} sessioni e ${pending.data.favorites.length} preferiti.`,
+            pending.missing ? `Video mancanti: ${pending.missing}. Verranno importati gli esercizi senza questi video.` : '',
+            recovery ? 'Sostituirai l’archivio illeggibile. Prima verrà salvata una copia tecnica per il recupero manuale.' :
+            pending.undo ? 'Tornerai ai dati precedenti all’importazione. Perderai le modifiche successive. Non potrai ripetere l’annullamento.' :
+              'L’app conserverà solo i dati attuali per annullare questa importazione. La copia precedente verrà sostituita.',
+          ].filter(Boolean).join('\n\n')}
+          onDismiss={() => setPending(null)}
+          actions={[
+            { label: pending.undo ? 'Indietro' : 'Annulla', onPress: () => setPending(null) },
+            { label: pending.undo ? 'Ripristina' : 'Importa', bold: true, onPress: confirm },
+          ]}
+        />
+      )}
       <Alert
         visible={!!error}
         title="Operazione non riuscita"
@@ -206,11 +198,4 @@ export default function DataScreen() {
       />
     </View>
   );
-}
-
-function copyTitle(c: BackupInfo) {
-  const date = c.date.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
-  if (c.kind === 'daily') return date.charAt(0).toUpperCase() + date.slice(1);
-  const time = c.date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  return `Prima dell’importazione, ${date} ${time}`;
 }

@@ -156,13 +156,24 @@ function changes<T extends { id: string }>(before: T[], after: T[]) {
   };
 }
 
+/** Missing means an older installation. An empty value marks an already consumed undo. */
+export async function readImportUndo(): Promise<string | null | undefined> {
+  const db = await database();
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'import_undo'");
+  return row ? row.value || null : undefined;
+}
+
 /** The baseline must be the last committed immutable state, never a pending save. */
-export async function saveData(data: AppData, previous?: AppData): Promise<void> {
+export async function saveData(data: AppData, previous?: AppData, undo?: string | null): Promise<void> {
   const db = await database();
   const drills = changes(previous?.drills ?? [], data.drills);
   const sessions = changes(previous?.sessions ?? [], data.sessions);
   const oldSessions = new Map(previous?.sessions.map((s) => [s.id, s]));
   await db.withExclusiveTransactionAsync(async (tx) => {
+    // The undo and the imported data must commit or roll back together.
+    if (undo !== undefined) {
+      await tx.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('import_undo', ?)", undo ?? '');
+    }
     if (!previous) {
       await tx.execAsync('DELETE FROM session_items; DELETE FROM favorites; DELETE FROM sessions; DELETE FROM drills;');
     }

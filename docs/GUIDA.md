@@ -84,9 +84,11 @@ La web app aggiornata con il pulsante di esportazione va ripubblicata una volta 
 
 I dati stanno in un piccolo database sul telefono e si salvano da soli a ogni modifica: non c'è un pulsante Salva. Chi aveva già dati nella versione precedente li ritrova uguali, spostati in automatico alla prima apertura.
 
-In **⋮ → Importa ed esporta dati → Copie automatiche** ci sono le copie che l'app fa da sola: una al giorno (alla prima apertura) e una prima di ogni importazione o ripristino; tiene le ultime 3. Toccandone una si torna a quei dati, e anche quel ripristino si può annullare con la copia fatta subito prima.
+In **⋮ → Importa ed esporta dati** trovi **Annulla ultima importazione** quando è disponibile una copia. Puoi usarla una sola volta, anche dopo aver riaperto l’app. Prima di confermare ricorda che perderai anche le modifiche fatte dopo l’importazione.
 
-Le copie automatiche restano sul telefono: se il telefono si perde o si disinstalla l'app, spariscono. Per questo ogni tanto conviene **Condividi…** nella sezione Backup e mandarsi il file (WhatsApp, Drive, mail).
+Ogni importazione riuscita sostituisce la copia precedente. Se l’operazione fallisce, i dati e la copia restano invariati. L’app non crea più copie giornaliere. I vecchi file restano sul telefono e l’ultima copia precedente a un’importazione è ancora utilizzabile finché non importi o annulli di nuovo.
+
+Per conservare i dati anche se cambi telefono o disinstalli l’app, salva un file fuori dal telefono da **Esporta dati → Condividi…**.
 
 Con **Condividi…** ottieni un file JSON se non hai filmati locali oppure un file `.tennis` con i filmati inclusi. Per ripristinarlo seleziona **Scegli un file** sul telefono. I vecchi backup JSON e gli appunti contengono solo riferimenti ai video. Se mancano dei filmati, l’app ti avvisa prima della conferma.
 

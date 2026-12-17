@@ -14,8 +14,15 @@ export async function loadData(): Promise<AppData | null> {
   return raw === null ? null : validateData(JSON.parse(raw));
 }
 
-export async function saveData(data: AppData): Promise<void> {
-  await AsyncStorage.setItem(KEY, JSON.stringify(data));
+export async function readImportUndo(): Promise<string | null | undefined> {
+  const raw = await AsyncStorage.getItem(KEY);
+  return raw === null ? undefined : JSON.parse(raw).importUndo;
+}
+
+export async function saveData(data: AppData, _previous?: AppData, undo?: string | null): Promise<void> {
+  // Keep the data and the undo in one atomic storage write. Normal edits retain the undo.
+  const importUndo = undo === undefined ? await readImportUndo() : undo;
+  await AsyncStorage.setItem(KEY, JSON.stringify({ ...data, importUndo }));
 }
 
 export async function recoverySource() {

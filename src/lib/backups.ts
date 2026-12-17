@@ -3,25 +3,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { newId } from './constants';
-import { recoverySource } from './storage';
+import { readImportUndo, recoverySource } from './storage';
 import { makeBackup, parseImport } from './importExport';
 import type { AppData } from './types';
-
-/**
- * Automatic copies of the data, kept as JSON files in the app's own folder on the phone:
- * one a day (the data as it was at the day's first launch) and one before every import or restore.
- * They use the same format as the backups the coach shares, so restoring is just an import.
- */
-const KEEP = 3;
-
-export type BackupKind = 'daily' | 'before-import';
-
-export type BackupInfo = {
-  uri: string;
-  kind: BackupKind;
-  date: Date;
-  data: AppData;
-};
 
 const supported = Platform.OS !== 'web';
 
@@ -30,10 +14,6 @@ function folder(): Directory {
   if (!dir.exists) dir.create({ intermediates: true });
   return dir;
 }
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const time = (d: Date) => `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
 function files(): File[] {
   return folder()
@@ -70,70 +50,25 @@ export async function preserveUnreadable() {
   }
 }
 
-export async function autoBackup(data: AppData, kind: BackupKind): Promise<void> {
+/** Only a real import gets an undo. Never fall back to a daily copy. */
+export function prepareImportUndo(data: AppData): string {
   const text = makeBackup(data);
   parseImport(text);
-  if (!supported) {
-    if (kind === 'before-import') await webCopy(WEB_COPY, text);
-    return;
-  }
-  const now = new Date();
-  const name = kind === 'daily' ? `daily-${day(now)}.json` : `before-import-${day(now)}-${time(now)}-${newId()}.json`;
-  const file = new File(folder(), name);
-  if (kind === 'daily' && file.exists) {
-    try {
-      parseImport(await file.text());
-      rotate(file);
-      return;
-    } catch {
-      // Keep damaged copies outside the rotation.
-      await file.move(new File(folder(), name + '.' + newId() + '.invalid'));
-    }
-  }
-  const temp = new File(folder(), name + '.tmp');
-  try {
-    temp.create({ overwrite: true });
-    await temp.write(text);
-    if (await temp.text() !== text) throw new Error('Copia incompleta');
-    await temp.move(file);
-  } catch (error) {
-    if (temp.exists) temp.delete();
-    throw error;
-  }
-  rotate(file);
+  return text;
 }
 
-/** Keep only the newest copies. Best effort, and never deletes the copy just verified. */
-function rotate(keep: File) {
-  try {
-    for (const old of files().filter((f) => f.uri !== keep.uri).slice(KEEP - 1)) old.delete();
-  } catch {
-    // Retry on the next backup.
-  }
-}
-
-/** The automatic copies, newest first. Unreadable files are skipped. */
-export async function listBackups(): Promise<BackupInfo[]> {
-  if (!supported) {
-    const text = await AsyncStorage.getItem(WEB_COPY);
-    return text ? [{ uri: WEB_COPY, kind: 'before-import', date: new Date(JSON.parse(text).exportedAt), data: parseImport(text) }] : [];
-  }
-  const out: BackupInfo[] = [];
-  for (const f of files()) {
-    try {
-      const text = await f.text();
-      const at = (JSON.parse(text) as { exportedAt?: string }).exportedAt;
-      out.push({
-        uri: f.uri,
-        kind: f.name.startsWith('before-import') ? 'before-import' : 'daily',
-        date: at ? new Date(at) : new Date(f.modificationTime ?? 0),
-        data: parseImport(text),
-      });
-    } catch {
-      // skip
+export async function lastImportCopy(): Promise<AppData | null> {
+  let text = await readImportUndo();
+  if (text === undefined) {
+    // Older versions kept separate files. Leave them intact, but offer only the latest pre-import copy.
+    if (supported) {
+      const latest = files().find((file) => file.name.startsWith('before-import-'));
+      if (latest) text = await latest.text();
+    } else {
+      text = await AsyncStorage.getItem(WEB_COPY);
     }
   }
-  return out.slice(0, KEEP);
+  return text == null ? null : parseImport(text);
 }
 
 /** Only consider app-owned clips that existed at launch. Never prune on incomplete reads. */
@@ -155,6 +90,9 @@ export async function pruneUnusedVideos(current: AppData) {
     }
   }
   collect(current);
+  const undo = await lastImportCopy();
+  if (undo) collect(undo);
+  // Files from older versions may still refer to local clips.
   for (const backup of files()) collect(parseImport(await backup.text()));
   for (const clip of candidates) if (!refs.has(clip.name)) clip.delete();
 }

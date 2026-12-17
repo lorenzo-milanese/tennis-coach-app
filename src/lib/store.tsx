@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { autoBackup, preserveUnreadable, pruneUnusedVideos } from './backups';
+import { prepareImportUndo, preserveUnreadable, pruneUnusedVideos } from './backups';
 import { newId } from './constants';
 import { sampleData } from './importExport';
 import { createSaver } from './persistence';
@@ -23,7 +23,7 @@ type Store = {
   addToSession: (id: string, drillIds: string[]) => void;
   removeFromSession: (id: string, index: number) => void;
   moveInSession: (id: string, index: number, delta: number) => void;
-  replaceAll: (d: AppData) => Promise<void>;
+  replaceAll: (d: AppData, action: 'import' | 'undo') => Promise<void>;
   recovery: boolean;
   saveFailed: boolean;
   retry: () => void;
@@ -37,7 +37,6 @@ export const ToastCtx = createContext<Toast>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const toast = useToast();
   const [data, setData] = useState<AppData>({ drills: [], sessions: [], favorites: [] });
   const [ready, setReady] = useState(false);
   const [recovery, setRecovery] = useState(false);
@@ -55,10 +54,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         saver.current = createSaver(saveData, setSaveFailed, saved ?? undefined);
         setData(initial);
         setRecovery(false);
-        void autoBackup(initial, 'daily').then(
-          () => { if (!cancelled) void pruneUnusedVideos(initial).catch(() => {}); },
-          () => toast('Copia giornaliera non riuscita'),
-        );
+        void pruneUnusedVideos(initial).catch(() => {});
       } catch {
         if (cancelled) return;
         saver.current = createSaver(saveData, setSaveFailed);
@@ -67,7 +63,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setReady(true);
     })();
     return () => { cancelled = true; };
-  }, [toast, attempt]);
+  }, [attempt]);
 
   useEffect(() => {
     if (ready && !recovery) saver.current?.schedule(data);
@@ -139,9 +135,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       recovery,
       saveFailed,
       retry,
-      replaceAll: async (d) => {
+      replaceAll: async (d, action) => {
         if (!saver.current) throw new Error('Archivio non ancora pronto.');
-        await saver.current.replace(d, () => recovery ? preserveUnreadable() : autoBackup(data, 'before-import'));
+        await saver.current.replace(d, async () => {
+          if (recovery) {
+            await preserveUnreadable();
+            return null;
+          }
+          return action === 'import' ? prepareImportUndo(data) : null;
+        });
         setData(d);
         setRecovery(false);
       },

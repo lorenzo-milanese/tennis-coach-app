@@ -15,8 +15,8 @@ The app UI is in Italian; the code and docs are in English.
 - **Add to a session** straight from a drill's detail screen
 - **Favorites**
 - **Import from the old web app** and **backups** (JSON or portable `.tennis` files including videos) (⋮ → Importa ed esporta dati)
-- **Automatic copies** on the phone: one a day and one before every import or restore (last 3 kept),
-  restorable from the data screen
+- **Undo last import** from the data screen. Each successful import replaces the previous undo.
+  Undo restores the entire pre-import state once, including favorites and session order.
 - **Over-the-air updates** with EAS Update, published from GitHub Actions on every push and applied on the next launch
 
 All data is stored on the phone, so the app works offline on court, in a SQLite database
@@ -24,15 +24,18 @@ All data is stored on the phone, so the app works offline on court, in a SQLite 
 with `PRAGMA user_version`). Edits update changed rows and affected lists in a single transaction shortly after a change
 and right away when the app goes to the background. Data saved by versions up to 1.2.0 in AsyncStorage
 is moved over automatically on first launch. Storage goes through [`src/lib/storage.ts`](src/lib/storage.ts)
-only (`loadData` / `saveData`), so an online database can replace it later; the web preview uses
-`storage.web.ts` (AsyncStorage). Automatic copies live in [`src/lib/backups.ts`](src/lib/backups.ts).
+on mobile and `storage.web.ts` (AsyncStorage) on the web.
 
 If a read fails, editing stays locked until a successful retry or explicit recovery.
-Imports wait for pending writes and a verified local copy before replacing data. Recovery
-preserves the unreadable source separately for manual inspection. The web preview keeps
-one pre-import copy. On mobile, shared files with videos use a TC01 header and stream
-the media in chunks. Clipboard and automatic JSON copies refer to local files. Clips
-are retained while referenced by the current data or a local backup.
+Imports flush pending edits and validate the undo copy. SQLite commits the copy in
+`meta.import_undo` together with the imported data. Web stores both in a single AsyncStorage
+value. Undo consumes the copy in the same write as the restore. A failed operation leaves
+both intact. Older backup files stay on disk. Only the latest pre-import copy is eligible
+until the first new import or undo. Recovery preserves unreadable data separately for manual inspection.
+
+On mobile, shared files with videos use a TC01 header and stream media in chunks.
+Clipboard and undo copies refer to local clips, retained while referenced by the current
+data, the undo copy or a legacy backup.
 
 ## Tech stack
 

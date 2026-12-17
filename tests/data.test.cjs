@@ -89,28 +89,101 @@ test('replacement waits for edits and a verified backup, failed imports are neve
   saver.schedule(sampleData());
   await assert.rejects(saver.replace(empty, async () => { throw Error('backup'); }), /copia/);
   assert.deepEqual(order, ['edit']);
-  await assert.rejects(saver.replace(empty, async () => order.push('backup')), /Salvataggio/);
+  await assert.rejects(saver.replace(empty, async () => { order.push('backup'); return makeBackup(sampleData()); }), /Salvataggio/);
   await saver.flush();
   assert.deepEqual(order, ['edit', 'backup', 'replace']);
 });
 
-test('keep daily and pre-import copies, detect failed verification and preserve raw recovery data', async (t) => {
-  const { load, File, root } = filesystem(t);
-  const { autoBackup, listBackups, preserveUnreadable } = load('./backups');
-  await autoBackup(empty, 'daily');
-  await autoBackup(sampleData(), 'daily');
-  assert.deepEqual((await listBackups())[0].data, empty);
-  for (let i = 0; i < 16; i++) await autoBackup(sampleData(), 'before-import');
-  assert.equal((await listBackups()).length, 3);
-  // Copies left by the old limit of 14 go away on the next launch, even on a day already backed up.
-  for (let i = 0; i < 10; i++) fs.copyFileSync((await listBackups())[0].uri, root + '/backups/old-' + i + '.json');
-  await autoBackup(sampleData(), 'daily');
-  assert.equal(fs.readdirSync(root + '/backups').filter((name) => name.endsWith('.json')).length, 3);
+test('only the last import can be undone, even after edits and a reload', async (t) => {
+  const db = storage(t);
+  const { load, root } = filesystem(t, db.readImportUndo);
+  const { lastImportCopy, prepareImportUndo } = load('./backups');
+  const first = sampleData();
+  const second = { ...first, favorites: ['d1'] };
+  const altered = { ...first, sessions: [] };
+  await db.saveData(first);
+  assert.equal(await lastImportCopy(), null);
+  const saver = createSaver(db.saveData, () => {}, first);
+  await saver.replace(second, async () => prepareImportUndo(first));
+  assert.deepEqual(await lastImportCopy(), first);
+  saver.schedule(altered);
+  await saver.flush();
+  assert.deepEqual(await lastImportCopy(), first);
+  await saver.replace(empty, async () => prepareImportUndo(altered));
+  assert.deepEqual(await db.loadData(), empty);
+  const undo = await lastImportCopy();
+  assert.deepEqual(undo, altered);
+  const afterRestart = createSaver(db.saveData, () => {}, await db.loadData());
+  await afterRestart.replace(undo, async () => null);
+  assert.deepEqual(await db.loadData(), altered);
+  assert.equal(await lastImportCopy(), null);
+  assert.deepEqual(fs.readdirSync(root + '/backups'), []);
+});
+
+test('failed import and failed undo both roll back the data and the undo slot', async (t) => {
+  const db = storage(t);
+  const { load } = filesystem(t, db.readImportUndo);
+  const { lastImportCopy, prepareImportUndo } = load('./backups');
+  const original = sampleData();
+  const imported = { ...original, favorites: [] };
+  await db.saveData(original);
+  const saver = createSaver(db.saveData, () => {}, original);
+  await saver.replace(imported, async () => prepareImportUndo(original));
+  db.sql.exec("CREATE TRIGGER fail BEFORE INSERT ON drills BEGIN SELECT RAISE(ABORT,'disk'); END;");
+  await assert.rejects(saver.replace(original, async () => prepareImportUndo(imported)), /Salvataggio/);
+  assert.deepEqual(await lastImportCopy(), original);
+  await assert.rejects(saver.replace(original, async () => null), /Salvataggio/);
+  assert.deepEqual(await db.loadData(), imported);
+  assert.deepEqual(await lastImportCopy(), original);
+  db.sql.exec('DROP TRIGGER fail');
+  await saver.replace(original, async () => null);
+  assert.equal(await lastImportCopy(), null);
+});
+
+test('older copies stay on disk but daily files never become undo targets', async (t) => {
+  const db = storage(t);
+  const { load, root } = filesystem(t, db.readImportUndo);
+  const { lastImportCopy, preserveUnreadable } = load('./backups');
+  const dir = root + '/backups/';
+  fs.mkdirSync(dir);
+  fs.writeFileSync(dir + 'daily-2026-12-01.json', makeBackup(empty));
+  assert.equal(await lastImportCopy(), null);
+  fs.writeFileSync(dir + 'before-import-old.json', makeBackup(empty));
+  fs.utimesSync(dir + 'before-import-old.json', 1000, 1000);
+  fs.writeFileSync(dir + 'before-import-new.json', makeBackup(sampleData()));
+  assert.deepEqual(await lastImportCopy(), sampleData());
+  await db.saveData(sampleData(), undefined, null);
+  assert.equal(await lastImportCopy(), null);
   await preserveUnreadable();
-  assert.ok(fs.readdirSync(root + '/backups').some((name) => name.endsWith('.db')));
-  File.prototype.write = () => {};
-  await assert.rejects(autoBackup(empty, 'before-import'));
-  assert.equal((await listBackups()).length, 3);
+  assert.equal(fs.readdirSync(dir).filter((name) => name.endsWith('.json')).length, 3);
+  assert.ok(fs.readdirSync(dir).some((name) => name.endsWith('.db')));
+});
+
+test('web keeps one undo across reloads, rejects failed writes and consumes the undo once', async () => {
+  const store = new Map();
+  const storage = {
+    getItem: async (key) => store.get(key) ?? null,
+    setItem: async (key, value) => store.set(key, value),
+  };
+  const boot = () => modules({ '@react-native-async-storage/async-storage': storage })('./storage.web');
+  const data = sampleData();
+  await boot().saveData(data);
+  assert.equal(await boot().readImportUndo(), undefined);
+  const backup = makeBackup(data);
+  await boot().saveData(empty, undefined, backup);
+  const edited = { ...data, sessions: [] };
+  await boot().saveData(edited);
+  assert.equal(await boot().readImportUndo(), backup);
+  assert.deepEqual(await boot().loadData(), edited);
+  const write = storage.setItem;
+  storage.setItem = async () => { throw Error('quota'); };
+  await assert.rejects(boot().saveData(data, undefined, null));
+  assert.equal(await boot().readImportUndo(), backup);
+  assert.deepEqual(await boot().loadData(), edited);
+  storage.setItem = write;
+  await boot().saveData(data, undefined, null);
+  assert.equal(await boot().readImportUndo(), null);
+  assert.deepEqual(await boot().loadData(), data);
 });
 
 test('portable backup streams multiple clips, remaps paths, handles failure and truncation', async (t) => {
@@ -137,9 +210,10 @@ test('portable backup streams multiple clips, remaps paths, handles failure and 
   await assert.rejects(inspectFile(uri));
 });
 
-test('old clips used by the current state or an automatic copy survive cleanup', async (t) => {
-  const { root, load } = filesystem(t);
-  const { autoBackup, pruneUnusedVideos } = load('./backups');
+test('old clips used by the current state or the import undo survive cleanup', async (t) => {
+  const db = storage(t);
+  const { root, load } = filesystem(t, db.readImportUndo);
+  const { prepareImportUndo, pruneUnusedVideos } = load('./backups');
   const current = sampleData();
   const older = sampleData();
   fs.mkdirSync(root + '/video');
@@ -152,7 +226,7 @@ test('old clips used by the current state or an automatic copy survive cleanup',
   older.drills[0].video = clip('old');
   current.drills[0].video = clip('active');
   const unused = clip('unused');
-  await autoBackup(older, 'before-import');
+  await db.saveData(current, undefined, prepareImportUndo(older));
   await pruneUnusedVideos(current);
   assert.ok(fs.existsSync(older.drills[0].video.uri));
   assert.ok(fs.existsSync(current.drills[0].video.uri));
@@ -178,7 +252,7 @@ test('one writer at a time even when background flush and import overlap', async
   saver.schedule(first);
   const flush = saver.flush();
   saver.schedule(second);
-  const replacing = saver.replace(empty, async () => steps.push('backup'));
+  const replacing = saver.replace(empty, async () => { steps.push('backup'); return makeBackup(second); });
   await assert.rejects(saver.replace(empty, async () => {}), /in corso/);
   assert.deepEqual(steps, ['start']);
   release();

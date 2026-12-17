@@ -1,6 +1,6 @@
 import type { AppData } from './types';
 
-type Write = (data: AppData, previous?: AppData) => Promise<void>;
+type Write = (data: AppData, previous?: AppData, undo?: string | null) => Promise<void>;
 
 /** Only advance the baseline after a commit. Import failures are never retried as normal edits. */
 export function createSaver(save: Write, onFailure: (failed: boolean) => void, initial?: AppData) {
@@ -40,18 +40,19 @@ export function createSaver(save: Write, onFailure: (failed: boolean) => void, i
       timer = setTimeout(flush, 300);
     },
     flush,
-    async replace(next: AppData, backup: () => Promise<void>) {
+    async replace(next: AppData, prepareUndo: () => Promise<string | null>) {
       if (replacing) throw new Error('Ripristino già in corso.');
       replacing = true;
       try {
         if (!await flush()) throw new Error('Salva le modifiche in sospeso prima di importare.');
+        let undo: string | null;
         try {
-          await backup();
+          undo = await prepareUndo();
         } catch {
           throw new Error('Impossibile creare la copia di sicurezza. Operazione annullata.');
         }
         try {
-          await save(next);
+          await save(next, undefined, undo);
         } catch {
           throw new Error('Salvataggio non riuscito. I dati precedenti sono stati mantenuti.');
         }
